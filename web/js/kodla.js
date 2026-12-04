@@ -9,9 +9,10 @@ const kuyrukBekle = enc => ('ondequeue' in enc)
   ? new Promise(r => { const f = () => { enc.removeEventListener('dequeue', f); r(); }; enc.addEventListener('dequeue', f); setTimeout(f, 50); })
   : bosluk();
 
-export async function kodla({ sure, fps, genislik, yukseklik, kare, ses, ilerleme = () => { }, iptal = () => false }) {
+// nefes: her ~1 saniyelik videoda bir çağrılır; ısınma korumasının yavaşlatıp bekletebildiği yer
+export async function kodla({ sure, fps, genislik, yukseklik, kare, ses, ilerleme = () => { }, iptal = () => false, nefes = null }) {
   if (typeof VideoEncoder !== 'undefined') {
-    try { return await webcodecs({ sure, fps, genislik, yukseklik, kare, ses, ilerleme, iptal }); }
+    try { return await webcodecs({ sure, fps, genislik, yukseklik, kare, ses, ilerleme, iptal, nefes }); }
     catch (e) { if (e.message === 'IPTAL') throw e; console.warn('WebCodecs başarısız, MediaRecorder deneniyor', e); }
   }
   return await kaydedici({ sure, fps, kare, ses, ilerleme, iptal });
@@ -35,7 +36,7 @@ async function sesAyari() {
   return null;
 }
 
-async function webcodecs({ sure, fps, genislik, yukseklik, kare, ses, ilerleme, iptal }) {
+async function webcodecs({ sure, fps, genislik, yukseklik, kare, ses, ilerleme, iptal, nefes }) {
   const vAyar = await videoAyari(genislik, yukseklik, fps);
   const aAyar = typeof AudioEncoder !== 'undefined' ? await sesAyari() : null;
   const vParca = [], aParca = [];
@@ -61,6 +62,7 @@ async function webcodecs({ sure, fps, genislik, yukseklik, kare, ses, ilerleme, 
     f.close(); bmp.close();
     while (venc.encodeQueueSize > 4) await kuyrukBekle(venc);
     if (i % 6 === 0) { ilerleme(i / n, tuval); await bosluk(); }
+    if (nefes && i > 0 && i % fps === 0) { await nefes(); if (iptal()) { venc.close(); throw new Error('IPTAL'); } }
   }
   await venc.flush(); venc.close();
   if (hata) throw hata;

@@ -31,6 +31,12 @@ açıklama + hashtaglerle kendiliğinden paylaşılır. Sırada video yoksa (ist
 - Kod: `OtoPaylasim.java` (sıra + alarm), `PaylasimErisimServisi.java` (Instagram adımları), `UyandirEtkinligi.java` (ekranı açıp Instagram'ı başlatır), `YoneticiAlici.java`.
 - Not: Instagram arayüzünü değiştirirse düğme adları değişebilir; o zaman `PaylasimErisimServisi` içindeki `ILERI / PAYLAS / TAMAM` listelerini güncelle.
 
+## 🌡️ Isınma koruması
+**Ayarlar → Isınma koruması** (varsayılan açık, sınır 41°C). Üretim sırasında pil sıcaklığına ve Android'in termal durumuna bakar:
+- Sınıra 2°C kala üretim **yavaşlar** (her saniyelik videodan sonra kısa mola).
+- Sınır geçilince ya da Android "ciddi ısınma" derse **soğuma molası**: ekran en kısığa iner, telefon sınırın 3°C altına inene kadar beklenir, sonra kaldığı yerden devam eder (en fazla 25 dk).
+- Videolar arasında da aynı kontrol yapılır; ilerleme kartında anlık sıcaklık görünür.
+
 ## Kullanım
 1. APK'yı kur, uygulamayı aç.
 2. **Ayarlar** → Gemini API anahtarını yapıştır ([ücretsiz al](https://aistudio.google.com/apikey)) → Kaydet.

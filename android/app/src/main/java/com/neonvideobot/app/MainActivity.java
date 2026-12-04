@@ -29,6 +29,9 @@ import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.app.admin.DevicePolicyManager;
 import android.provider.Settings;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.os.PowerManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -431,6 +434,37 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) { }
                 }
+            });
+        }
+
+        // ------------------------------------------------ ısınma koruması
+        /** {pil: pil sıcaklığı °C, termal: 0-6 (Android termal durumu), headroom: 0-1+ (yoksa -1)} */
+        @JavascriptInterface
+        public String isiDurum() {
+            JSONObject o = new JSONObject();
+            try {
+                Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                int t = b == null ? Integer.MIN_VALUE : b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+                o.put("pil", t == Integer.MIN_VALUE ? 0 : t / 10.0);
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                o.put("termal", pm == null ? 0 : pm.getCurrentThermalStatus());
+                double hr = -1;
+                if (pm != null && Build.VERSION.SDK_INT >= 30) {
+                    float h = pm.getThermalHeadroom(10);
+                    if (!Float.isNaN(h)) hr = h;
+                }
+                o.put("headroom", hr);
+            } catch (Exception ignored) { }
+            return o.toString();
+        }
+
+        /** Soğuma molasında ekranı en kısık parlaklığa indirir (ekran da ısıtır). */
+        @JavascriptInterface
+        public void ekranKarart(boolean karart) {
+            runOnUiThread(() -> {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = karart ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                getWindow().setAttributes(lp);
             });
         }
 
