@@ -35,8 +35,9 @@ public class PaylasimErisimServisi extends AccessibilityService {
 
     private static final String[] ILERI = {"İleri", "Next", "Sonraki", "Devam", "Continue"};
     private static final String[] PAYLAS = {"Paylaş", "Share", "Şimdi paylaş", "Share now"};
+    // "Bitti/Done" burada yok: kırpma ekranında basılırsa kırpılmış hâli onaylayabilir
     private static final String[] TAMAM = {"Tamam", "OK", "Şimdi değil", "Not now", "Anladım", "Got it",
-            "Atla", "Skip", "İzin ver", "Allow", "Bitti", "Done"};
+            "Atla", "Skip", "İzin ver", "Allow"};
     private static final String[] ACIKLAMA_IPUCU = {"açıklama", "caption", "altyazı"};
 
     private final Handler h = new Handler(Looper.getMainLooper());
