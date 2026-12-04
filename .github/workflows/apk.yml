@@ -38,7 +38,13 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           set -o pipefail
-          gradle assembleRelease --no-daemon 2>&1 | tee ../derleme.log
+          # bağımlılık indirme ara sıra takılıyor: 3 kez dene
+          for deneme in 1 2 3; do
+            if gradle assembleRelease --no-daemon 2>&1 | tee ../derleme.log; then exit 0; fi
+            if ! grep -q "Could not resolve\|Could not GET\|Read timed out\|Connection reset" ../derleme.log; then exit 1; fi
+            echo "İndirme hatası, $deneme. deneme başarısız; 20 sn sonra tekrar…"; sleep 20
+          done
+          exit 1
 
       - name: Derleme hatalarını göster
         if: failure()
