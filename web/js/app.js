@@ -20,6 +20,7 @@ const VARSAYILAN = {
   hashtagler: '#yapayzeka #esnaf #işletme #girişimci #reels #keşfet',
   ekTalimat: '', palet: 'kirmizi', aiSes: 'Zephyr', sesMotoru: 'telefon', muzik: true,
   metinModeli: 'gemini-3.5-flash-lite', sesModeli: 'gemini-2.5-flash-preview-tts', adet: 3, kaynak: 'otomatik', dongu: true,
+  isiKoruma: true, isiSinir: '41',
 };
 const oku = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } };
 const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
@@ -91,10 +92,10 @@ function kaynakCiz() {
     : (ayar.apiKey ? 'Gemini her video için yeni senaryo yazacak.' : 'Gemini için Ayarlar\'a API anahtarı ekle.');
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ALANLAR = ['apiKey', 'marka', 'urun', 'slogan', 'cta', 'iletisim', 'sektorler', 'ekTalimat', 'palet', 'aiSes', 'sesMotoru', 'metinModeli', 'sesModeli'];
+const ALANLAR = ['apiKey', 'marka', 'urun', 'slogan', 'cta', 'iletisim', 'sektorler', 'ekTalimat', 'palet', 'aiSes', 'sesMotoru', 'metinModeli', 'sesModeli', 'isiSinir'];
 function ayarDoldur() {
   ALANLAR.forEach(k => { const e = $('#' + k); if (e) e.value = ayar[k] ?? ''; });
-  for (const k of ['muzik', 'dongu']) {
+  for (const k of ['muzik', 'dongu', 'isiKoruma']) {
     const sw = $('#sw-' + k); if (!sw) continue;
     sw.classList.toggle('acik', !!ayar[k]);
     sw.onclick = () => { ayar[k] = !ayar[k]; sw.classList.toggle('acik', ayar[k]); yaz('nvb_ayar', ayar); kaynakCiz(); };
@@ -214,6 +215,8 @@ async function uretimBaslat(adet) {
     for (let i = 0; i < adet && !iptalIstek; i++) {
       $('#sayac').textContent = `VİDEO ${i + 1} / ${adet}`;
       $('#olusturYazi').textContent = `${i + 1}/${adet}`;
+      await isiNefes(true);
+      if (iptalIstek) break;
       try { if (await (ayar.kaynak === 'sinema' ? birSinema(i) : birVideo(i))) basarili++; else break; }
       catch (e) {
         if (e.message === 'IPTAL') break;
@@ -235,6 +238,60 @@ async function uretimBaslat(adet) {
   return basarili;
 }
 $('#durdurBtn').onclick = () => { iptalIstek = true; toast('Durduruluyor…'); };
+
+// ------------------------------------------------------------ ISINMA KORUMASI
+// Pil sıcaklığı + Android'in termal durumuna bakar. Ilıksa üretimi yavaşlatır,
+// sınırı geçtiyse ekranı karartıp telefon soğuyana kadar bekler, sonra kaldığı yerden devam eder.
+const uyu = ms => new Promise(r => setTimeout(r, ms));
+function isiOku() {
+  try { const o = JSON.parse(A?.isiDurum?.() || 'null'); if (o) return o; } catch { }
+  return null;
+}
+function isiSeviye(o, sinir) {
+  if (!o) return 'normal';
+  const pil = o.pil || 0, t = o.termal ?? 0, hr = o.headroom ?? -1;
+  if (pil >= sinir || t >= 3 || hr >= 0.95) return 'sicak';   // 3 = THERMAL_STATUS_SEVERE
+  if (pil >= sinir - 2 || t >= 2 || hr >= 0.8) return 'ilik'; // 2 = THERMAL_STATUS_MODERATE
+  return 'normal';
+}
+function isiYaz(o, ek = '') {
+  const e = $('#isiYazi'); if (!e) return;
+  if (!o || !ayar.isiKoruma) { e.textContent = ''; return; }
+  const sv = isiSeviye(o, Number(ayar.isiSinir) || 41);
+  e.className = 'isiYazi ' + sv;
+  e.textContent = `🌡️ ${o.pil ? o.pil.toFixed(1) + '°C' : ''}${sv === 'ilik' ? ' · ısınıyor, yavaşladı' : ''}${ek}`;
+}
+let sonIsi = 0;
+async function isiNefes(videoArasi = false) {
+  if (!ayar.isiKoruma || !A?.isiDurum) return;
+  const simdi = Date.now();
+  if (!videoArasi && simdi - sonIsi < 1500) return; // termal API saniyede birden sık okunmasın
+  sonIsi = simdi;
+  const sinir = Number(ayar.isiSinir) || 41;
+  let o = isiOku(), sv = isiSeviye(o, sinir);
+  isiYaz(o);
+  if (sv === 'ilik') { await uyu(videoArasi ? 3000 : 900); return; }
+  if (sv !== 'sicak') return;
+  // soğuma molası
+  try { A.ekranKarart?.(true); } catch { }
+  const bas = Date.now();
+  toast('🌡️ Telefon çok ısındı, soğuyana kadar mola veriliyor. Üretim kendiliğinden devam edecek.', 6000);
+  while (!iptalIstek && Date.now() - bas < 25 * 60 * 1000) {
+    const d = Math.round((Date.now() - bas) / 1000);
+    const yazi = `Soğuma molası · ${o?.pil ? o.pil.toFixed(1) + '°C' : ''} · ${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
+    $('#olusturAlt').textContent = '🌡️ soğuyor';
+    isiYaz(o, ' · soğuma molası');
+    try { A.bildirim(yazi, -1); } catch { }
+    await uyu(5000);
+    o = isiOku();
+    // sınırın 3 derece altına inip termal durum normale dönünce devam
+    if (o && (o.pil || 0) <= sinir - 3 && (o.termal ?? 0) < 2 && (o.headroom ?? -1) < 0.8) break;
+  }
+  try { A.ekranKarart?.(false); } catch { }
+  sonIsi = Date.now();
+  isiYaz(o);
+  if (!iptalIstek) toast('✓ Telefon soğudu, devam ediliyor', 3000);
+}
 window.uretimiDurdur = () => { iptalIstek = true; };
 
 function kuyruktanAl() {
@@ -294,7 +351,7 @@ async function birVideo(i) {
   const sesSig = miksle(plan.sesOlay, plan.sure, ayar.muzik ? muzik(plan.sure + 1, Date.now() % 997) : null, 0.42);
   const blob = await kodla({
     sure: plan.sure, fps: FPS, genislik: OW, yukseklik: OH, kare: ciz.kare, ses: sesSig,
-    iptal: () => iptalIstek,
+    iptal: () => iptalIstek, nefes: isiNefes,
     ilerleme: (p, tv) => {
       bar(p, `Video ${i + 1} çiziliyor`); $('#olusturAlt').textContent = `%${Math.round(p * 100)}`;
       if (tv && !document.hidden) onizCtx.drawImage(tv, 0, 0, 270, 480);
@@ -357,7 +414,7 @@ async function birSinema(i) {
   const ciz = sinemaCizici(plan);
   const blob = await kodla({
     sure: plan.sure, fps: SFPS, genislik: SOW, yukseklik: SOH, kare: ciz.kare, ses: sesSig,
-    iptal: () => iptalIstek,
+    iptal: () => iptalIstek, nefes: isiNefes,
     ilerleme: (p, tv) => {
       bar(p, `Film ${i + 1} çiziliyor`); $('#olusturAlt').textContent = `%${Math.round(p * 100)}`;
       if (tv && !document.hidden) onizCtx.drawImage(tv, 0, 0, 270, 480);
