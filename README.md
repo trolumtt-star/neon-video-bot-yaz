@@ -19,6 +19,18 @@ ya da bir özel gün çipine dokun (10 Kasım, 18 Mart, 23 Nisan, 19 Mayıs, 30 
 - Müziği kendisi besteler (huzunlu ney ağıtı, destansı davul, neşeli marş, gergin, umut) ve efektleri ekler (siren, top, rüzgar, dalga, alkış…).
 - Kod: `js/sinemaMotor.js` (3D motor + mekanlar), `js/sinemaPlan.js` (Gemini planı + şablonlar), `js/sinemaSes.js` (müzik/efekt sentezi).
 
+## ⏰ Otomatik Instagram (zamanlanmış paylaşım)
+**Ayarlar → Otomatik Instagram**: saat(ler) ekle, anahtarı aç. Her gün o saatlerde sıradaki video Instagram'a Reels olarak
+açıklama + hashtaglerle kendiliğinden paylaşılır. Sırada video yoksa (istersen) önce bir video üretilir.
+- **Erişilebilirlik** izni: Instagram'da İleri → açıklama → Paylaş adımlarını yapar. Sadece Instagram ekranlarını okur,
+  sadece zamanlanmış paylaşım sırasında dokunur. Android 13+ ayar gri görünürse: Uygulama bilgisi → ⋮ → *Kısıtlanmış ayarlara izin ver*.
+- **Cihaz yönetimi** izni: ekran kapalıyken paylaştıysa iş bitince ekranı tekrar kilitler (sadece "ekranı kilitle" yetkisi).
+- **Pil kısıtlaması**: kaldır ki Android uygulamayı uyutup saati kaçırmasın.
+- Ekran kilidi PIN/desen ise telefon kilidi kendisi açamaz: o saatte telefon açık olmalı ya da kilit "Kaydırma/Yok" olmalı.
+- Videolar sekmesinde her videonun durumu görünür (📅 sırada / ✓ Instagram'da / ✗ hata); *Otomatik sıraya al / Sıradan çıkar* ile elle yönet.
+- Kod: `OtoPaylasim.java` (sıra + alarm), `PaylasimErisimServisi.java` (Instagram adımları), `UyandirEtkinligi.java` (ekranı açıp Instagram'ı başlatır), `YoneticiAlici.java`.
+- Not: Instagram arayüzünü değiştirirse düğme adları değişebilir; o zaman `PaylasimErisimServisi` içindeki `ILERI / PAYLAS / TAMAM` listelerini güncelle.
+
 ## Kullanım
 1. APK'yı kur, uygulamayı aç.
 2. **Ayarlar** → Gemini API anahtarını yapıştır ([ücretsiz al](https://aistudio.google.com/apikey)) → Kaydet.
