@@ -7,8 +7,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- zamanlanmış Instagram paylaşımı -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <queries>
+        <package android:name="com.instagram.android" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
@@ -37,5 +43,60 @@
             android:name=".UretimServisi"
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
+
+        <!-- ekranı açıp Instagram'ı videoyla başlatan görünmez ara ekran -->
+        <activity
+            android:name=".UyandirEtkinligi"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Tema.Seffaf" />
+
+        <!-- Instagram'da İleri / açıklama / Paylaş adımlarını yapan erişilebilirlik servisi -->
+        <service
+            android:name=".PaylasimErisimServisi"
+            android:exported="true"
+            android:label="Neon Video Bot · Otomatik Instagram"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/erisim_servisi" />
+        </service>
+
+        <!-- cihaz yönetimi: paylaşım bitince ekranı yeniden kilitlemek için -->
+        <receiver
+            android:name=".YoneticiAlici"
+            android:exported="true"
+            android:description="@string/yonetici_aciklama"
+            android:label="Neon Video Bot"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/cihaz_yonetici" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- paylaşım saati + yeniden başlatma / saat değişince alarmı yeniden kur -->
+        <receiver
+            android:name=".PaylasimAlarmi"
+            android:exported="false" />
+        <receiver
+            android:name=".AcilisAlici"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

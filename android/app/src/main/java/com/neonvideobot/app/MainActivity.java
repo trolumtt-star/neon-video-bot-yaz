@@ -27,6 +27,8 @@ import android.os.Build;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.app.admin.DevicePolicyManager;
+import android.provider.Settings;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -53,6 +55,8 @@ public class MainActivity extends Activity {
     private volatile int ttsDurum = 0; // 0 hazırlanıyor, 1 hazır, -1 yok
     private final ConcurrentHashMap<String, CountDownLatch> bekleyen = new ConcurrentHashMap<>();
     private static final Locale TR = new Locale("tr", "TR");
+    static final String OTO_URET = "otoUret";
+    private volatile String bekleyenKomut = null;
 
     void uretimiDurdur() {
         runOnUiThread(() -> web.evaluateJavascript("window.uretimiDurdur && window.uretimiDurdur()", null));
@@ -133,6 +137,34 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Kopru(), "Android");
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(ADRES);
+        otoNiyet(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (otoNiyet(intent)) {
+            web.evaluateJavascript("window.otoUret ? window.otoUret() : false", deger -> {
+                if ("true".equals(deger)) bekleyenKomut = null;
+            });
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.otoYenile && window.otoYenile()", null);
+    }
+
+    /** Zamanlanmış paylaşım "önce video üret" dediyse: kilit ekranının üstünde aç, üretimi başlat. */
+    private boolean otoNiyet(Intent i) {
+        if (i == null || !i.getBooleanExtra(OTO_URET, false)) return false;
+        i.removeExtra(OTO_URET);
+        setShowWhenLocked(true);
+        setTurnScreenOn(true);
+        bekleyenKomut = "uret";
+        return true;
     }
 
     @Override
@@ -329,6 +361,77 @@ public class MainActivity extends Activity {
                 //noinspection ResultOfMethodCallIgnored
                 f.delete();
             }
+        }
+
+        // ------------------------------------------------ otomatik Instagram paylaşımı
+        @JavascriptInterface
+        public String otoDurum() {
+            JSONObject o = OtoPaylasim.durum(MainActivity.this);
+            try { o.put("kuyruk", OtoPaylasim.kuyruk(MainActivity.this)); } catch (Exception ignored) { }
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void otoAyarKaydet(String json) {
+            try { OtoPaylasim.ayarKaydet(MainActivity.this, new JSONObject(json)); } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void otoEkle(String uri, String aciklama, String baslik, boolean elle) {
+            OtoPaylasim.ekle(MainActivity.this, uri, aciklama, baslik, elle);
+        }
+
+        @JavascriptInterface
+        public void otoCikar(String uri) {
+            if (uri != null) OtoPaylasim.cikar(MainActivity.this, uri);
+        }
+
+        @JavascriptInterface
+        public void otoSimdi() {
+            runOnUiThread(() -> OtoPaylasim.baslat(MainActivity.this, true));
+        }
+
+        @JavascriptInterface
+        public String bekleyenKomut() {
+            String k = bekleyenKomut;
+            bekleyenKomut = null;
+            return k == null ? "" : k;
+        }
+
+        @JavascriptInterface
+        public void otoUretimBitti(int adet) {
+            runOnUiThread(() -> {
+                setShowWhenLocked(false);
+                setTurnScreenOn(false);
+                if (adet > 0) OtoPaylasim.baslat(MainActivity.this, false);
+                else OtoPaylasim.hata(MainActivity.this, "Paylaşım için video üretilemedi");
+            });
+        }
+
+        @JavascriptInterface
+        public void izinAc(String hangi) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i;
+                    if ("erisim".equals(hangi)) {
+                        i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                    } else if ("kisitli".equals(hangi)) {
+                        i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                    } else if ("yonetici".equals(hangi)) {
+                        i = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                                .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, OtoPaylasim.yoneticiAdi(MainActivity.this))
+                                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                                        "Paylaşım için ekran kapalıyken açıldıysa, iş bitince ekranı tekrar kilitlemek için.");
+                    } else if ("pil".equals(hangi)) {
+                        i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
+                    } else {
+                        return;
+                    }
+                    startActivity(i);
+                } catch (Exception e) {
+                    try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) { }
+                }
+            });
         }
 
         @JavascriptInterface

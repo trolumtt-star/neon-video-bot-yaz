@@ -165,6 +165,20 @@ details.yardim code { color: var(--red2); }
 .toast.goster { transform: translate(-50%, 0); }
 .oynatici { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; padding: 20px; }
 .oynatici.goster { display: flex; }
+/* ---------- otomatik instagram */
+.otoKart { margin-top: 26px; padding-top: 6px; border-top: 1px solid var(--line); }
+.saatler { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.saatCip { border: 1px solid var(--red); background: #1a0c11; color: #fff; font-weight: 800; font-size: 15px; padding: 9px 13px; border-radius: 999px; box-shadow: 0 0 12px rgba(255,23,68,.25); }
+.saatCip i { font-style: normal; color: var(--muted); margin-left: 4px; font-size: 12px; }
+.saatEkle { display: flex; gap: 8px; margin-bottom: 6px; }
+.saatEkle input { flex: 1; background: #0b090b; border: 1px solid var(--line); color: #fff; border-radius: 14px; padding: 12px; font-size: 16px; color-scheme: dark; }
+.izin { display: flex; align-items: center; gap: 10px; padding: 11px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.izin > div { flex: 1; } .izin small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; line-height: 1.35; }
+.izin button { border: 1px solid var(--red); background: var(--panel2); color: #fff; border-radius: 11px; padding: 8px 12px; font-weight: 800; font-size: 12.5px; flex-shrink: 0; }
+.izin.ok button { border-color: rgba(34,227,154,.5); color: var(--green); }
+.otoDurum { font-size: 13px; color: var(--muted); line-height: 1.55; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; margin: 12px 0 4px; }
+.otoDurum b { color: #fff; }
+.otoEt { color: var(--muted); } .otoEt.ok { color: var(--green); } .otoEt.hata { color: var(--red2); }
 .oynatici video { max-height: 78vh; max-width: 100%; border-radius: 18px; box-shadow: 0 0 40px var(--redglow); border: 1px solid var(--red); }
 </style>
 </head>
@@ -246,6 +260,29 @@ details.yardim code { color: var(--red2); }
       <div class="alan" style="margin-top:14px"><label>Metin modeli</label><select id="metinModeli"><option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite · ücretsiz 500/gün (önerilen)</option><option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite · ücretsiz 500/gün</option><option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite</option><option value="gemini-3.8-flash">Gemini 3.8 Flash · ücretsiz 20/gün</option><option value="gemini-3.6-flash">Gemini 3.6 Flash · ücretsiz 20/gün</option><option value="gemini-3-flash-preview">Gemini 3 Flash Preview · 20/gün</option><option value="gemini-2.5-flash">Gemini 2.5 Flash · 20/gün</option><option value="gemini-flash-latest">Gemini Flash (en son)</option></select><div class="sinemaNot" style="text-align:left">Seçtiğin model hata verir ya da kotası dolarsa uygulama sıradaki ücretsiz modele otomatik geçer.</div></div>
       <div class="alan"><label>Ses modeli (gelişmiş)</label><input id="sesModeli"></div>
       <button class="btn kirmizi tam" id="kaydet">Kaydet</button>
+
+      <div class="otoKart">
+        <h2>Otomatik Instagram <span>⏰</span></h2>
+        <div id="otoKutu">
+          <div class="anahtarlar">Seçtiğim saatlerde otomatik paylaş <button class="anahtar-sw" id="oto-acik"></button></div>
+          <div class="alan" style="margin-top:14px"><label>Paylaşım saatleri (her gün)</label>
+            <div class="saatler" id="otoSaatler"></div>
+            <div class="saatEkle"><input type="time" id="otoSaat" value="19:00"><button class="btn" id="otoSaatEkle">+ Saat ekle</button></div>
+            <div class="sinemaNot" style="text-align:left">Her saatte sıradaki 1 video Reels olarak paylaşılır (açıklama + hashtagler ile).</div>
+          </div>
+          <div class="anahtarlar">Yeni videoları otomatik sıraya ekle <button class="anahtar-sw" id="oto-otoEkle"></button></div>
+          <div class="anahtarlar">Sırada video yoksa önce bir tane üret <button class="anahtar-sw" id="oto-uret"></button></div>
+
+          <div class="alan" style="margin-top:18px"><label>Telefon izinleri</label>
+            <div class="izin" id="izErisim"><div>Erişilebilirlik<small>Instagram'da İleri → açıklama → Paylaş adımlarını senin yerine yapar. <a href="#" id="izKisitli" class="anahtarAl" style="margin:4px 0 0">Açılmıyor / gri mi? Buraya dokun →</a></small></div><button>Aç</button></div>
+            <div class="izin" id="izYonetici"><div>Cihaz yönetimi<small>Ekran kapalıyken paylaştıysa, iş bitince ekranı tekrar kilitler.</small></div><button>İzin ver</button></div>
+            <div class="izin" id="izPil"><div>Pil kısıtlaması<small>Android uygulamayı uyutmasın, saat kaçmasın.</small></div><button>Kaldır</button></div>
+          </div>
+          <div class="otoDurum" id="otoDurum"></div>
+          <button class="btn tam" id="otoSimdi">▶ Şimdi dene (sıradaki videoyu paylaş)</button>
+          <div class="sinemaNot" style="text-align:left;margin-top:10px">Ekran kilidin PIN/desen/parmak izi ise telefon kilidi kendi açamaz: o saatte telefon açık olmalı ya da kilit "Kaydırma/Yok" olmalı. Paylaşım sırasında Instagram ekranda açılır, 1-2 dakika telefona dokunma.</div>
+        </div>
+      </div>
     </section>
   </main>
   <nav>

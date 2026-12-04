@@ -31,7 +31,7 @@ if (ayar.marka === 'Yankı AI') { ayar.marka = 'Dinlio AI'; yaz('nvb_ayar', ayar
 let videolar = oku('nvb_videolar', []);
 let kuyruk = oku('nvb_kuyruk', null);
 const oturumBlob = new Map();
-let calisiyor = false, iptalIstek = false;
+let calisiyor = false, iptalIstek = false, otoModu = false;
 
 // ilk açılışta hazır örnekler kuyrukta olsun
 if (!kuyruk) { kuyruk = []; HAZIR.forEach(m => kuyrugaEkle(m, false)); kaydetKuyruk(); }
@@ -57,6 +57,7 @@ function sayfaAc(ad) {
   if (ad === 'videolar') listeCiz();
   if (ad === 'senaryolar') senListeCiz();
   if (ad === 'olustur') kaynakCiz();
+  if (ad === 'ayarlar') { otoYukle(); otoCiz(); }
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => sayfaAc(b.dataset.s));
 function apiDurum() {
@@ -193,11 +194,14 @@ const bar = (p, metin) => {
 };
 const onizCtx = $('#onizleme').getContext('2d');
 
-$('#olusturBtn').onclick = async () => {
-  if (calisiyor) return;
+$('#olusturBtn').onclick = () => uretimBaslat(ayar.adet);
+
+/** Video üretir; kaç tanesinin başarıyla bittiğini döndürür. */
+async function uretimBaslat(adet) {
+  if (calisiyor) return 0;
   if (ayar.kaynak === 'gemini' && !ayar.apiKey) toast('API anahtarı yok: senaryolarından devam edilecek.', 4000);
-  if (ayar.kaynak === 'sinema' && !($('#sinemaIstem').value.trim())) return toast('Önce videoyu anlat ya da bir özel gün seç.');
-  if (ayar.kaynak === 'kuyruk' && !siradakiSen() && !(ayar.dongu && kuyruk.length)) return toast('Sırada senaryo yok. Senaryolar sekmesinden ekle ya da 🎲 Otomatik seç.');
+  if (ayar.kaynak === 'sinema' && !($('#sinemaIstem').value.trim())) { toast('Önce videoyu anlat ya da bir özel gün seç.'); return 0; }
+  if (ayar.kaynak === 'kuyruk' && !siradakiSen() && !(ayar.dongu && kuyruk.length)) { toast('Sırada senaryo yok. Senaryolar sekmesinden ekle ya da 🎲 Otomatik seç.'); return 0; }
   calisiyor = true; iptalIstek = false;
   $('#olusturBtn').classList.add('calisiyor');
   $('#ilerleme').classList.add('goster');
@@ -207,9 +211,9 @@ $('#olusturBtn').onclick = async () => {
   let basarili = 0;
   try {
     await document.fonts.load('800 50px Inter'); await document.fonts.load('600 40px Inter'); await document.fonts.load('700 40px Inter'); await document.fonts.load('500 40px Inter');
-    for (let i = 0; i < ayar.adet && !iptalIstek; i++) {
-      $('#sayac').textContent = `VİDEO ${i + 1} / ${ayar.adet}`;
-      $('#olusturYazi').textContent = `${i + 1}/${ayar.adet}`;
+    for (let i = 0; i < adet && !iptalIstek; i++) {
+      $('#sayac').textContent = `VİDEO ${i + 1} / ${adet}`;
+      $('#olusturYazi').textContent = `${i + 1}/${adet}`;
       try { if (await (ayar.kaynak === 'sinema' ? birSinema(i) : birVideo(i))) basarili++; else break; }
       catch (e) {
         if (e.message === 'IPTAL') break;
@@ -228,7 +232,8 @@ $('#olusturBtn').onclick = async () => {
     kaynakCiz();
     setTimeout(() => { if (!calisiyor) { $('#ilerleme').classList.remove('goster'); $('#ipucu').style.display = ''; } }, 2500);
   }
-};
+  return basarili;
+}
 $('#durdurBtn').onclick = () => { iptalIstek = true; toast('Durduruluyor…'); };
 window.uretimiDurdur = () => { iptalIstek = true; };
 
@@ -291,7 +296,7 @@ async function birVideo(i) {
     sure: plan.sure, fps: FPS, genislik: OW, yukseklik: OH, kare: ciz.kare, ses: sesSig,
     iptal: () => iptalIstek,
     ilerleme: (p, tv) => {
-      bar(p, `Video ${i + 1}/${ayar.adet} çiziliyor`); $('#olusturAlt').textContent = `%${Math.round(p * 100)}`;
+      bar(p, `Video ${i + 1} çiziliyor`); $('#olusturAlt').textContent = `%${Math.round(p * 100)}`;
       if (tv && !document.hidden) onizCtx.drawImage(tv, 0, 0, 270, 480);
     },
   });
@@ -308,6 +313,7 @@ async function birVideo(i) {
   const id = Date.now() + '_' + i;
   oturumBlob.set(id, URL.createObjectURL(blob));
   videolar.unshift({ id, baslik: s.baslik, aciklama: s.aciklama, tarih: Date.now(), uri, kapak, ad });
+  otoSirayaEkle(uri, s.aciklama, s.baslik);
   yaz('nvb_videolar', videolar.slice(0, 60));
   if (kayit) { kayit.durum = 'yapildi'; kaydetKuyruk(); }
   adim('kayit', 'tamam');
@@ -353,7 +359,7 @@ async function birSinema(i) {
     sure: plan.sure, fps: SFPS, genislik: SOW, yukseklik: SOH, kare: ciz.kare, ses: sesSig,
     iptal: () => iptalIstek,
     ilerleme: (p, tv) => {
-      bar(p, `Film ${i + 1}/${ayar.adet} çiziliyor`); $('#olusturAlt').textContent = `%${Math.round(p * 100)}`;
+      bar(p, `Film ${i + 1} çiziliyor`); $('#olusturAlt').textContent = `%${Math.round(p * 100)}`;
       if (tv && !document.hidden) onizCtx.drawImage(tv, 0, 0, 270, 480);
     },
   });
@@ -368,6 +374,7 @@ async function birSinema(i) {
   const id = Date.now() + '_' + i;
   oturumBlob.set(id, URL.createObjectURL(blob));
   videolar.unshift({ id, baslik: '🎬 ' + plan.baslik, aciklama, tarih: Date.now(), uri, kapak, ad });
+  otoSirayaEkle(uri, aciklama, '🎬 ' + plan.baslik);
   yaz('nvb_videolar', videolar.slice(0, 60));
   adim('kayit', 'tamam');
   return true;
@@ -390,17 +397,19 @@ async function kaydet(blob, ad) {
 
 // ------------------------------------------------------------ videolar
 function listeCiz() {
+  otoYukle();
   const l = $('#liste');
   if (!videolar.length) { l.innerHTML = '<div class="bosListe">Henüz video yok.<br>Oluştur sekmesinden başla 🚀</div>'; return; }
   l.innerHTML = '';
   for (const v of videolar) {
     const e = document.createElement('div'); e.className = 'video';
     e.innerHTML = `${v.kapak ? `<img src="${v.kapak}">` : '<div class="bos"></div>'}
-      <div class="bilgi"><h3></h3><div class="tarih">${new Date(v.tarih).toLocaleString('tr-TR')}</div>
+      <div class="bilgi"><h3></h3><div class="tarih">${new Date(v.tarih).toLocaleString('tr-TR')}${otoEtiket(v.uri)}</div>
       <div class="eylemler">
         <button class="ana" data-e="izle">▶ İzle</button>
         <button data-e="ig">Instagram</button><button data-e="tt">TikTok</button><button data-e="yt">YouTube</button>
-        <button data-e="pay">Paylaş…</button><button data-e="kop">Açıklamayı kopyala</button><button data-e="sil">Sil</button>
+        <button data-e="pay">Paylaş…</button><button data-e="kop">Açıklamayı kopyala</button>
+        ${A?.otoEkle && v.uri ? `<button data-e="sira">${otoSirada(v.uri) ? '📅 Sıradan çıkar' : '📅 Otomatik sıraya al'}</button>` : ''}<button data-e="sil">Sil</button>
       </div></div>`;
     e.querySelector('h3').textContent = v.baslik;
     e.querySelectorAll('button').forEach(b => b.onclick = () => eylem(v, b.dataset.e));
@@ -423,8 +432,12 @@ function eylem(v, e) {
   } else if (e === 'kop') {
     if (A) A.kopyala(v.aciklama || ''); else navigator.clipboard?.writeText(v.aciklama || '');
     toast('📋 Açıklama + hashtagler kopyalandı');
+  } else if (e === 'sira') {
+    if (otoSirada(v.uri)) { A.otoCikar(v.uri); toast('Otomatik paylaşım sırasından çıkarıldı'); }
+    else { A.otoEkle(v.uri, v.aciklama || '', v.baslik || '', true); toast('📅 Sıraya alındı, zamanı gelince paylaşılacak'); }
+    otoYukle(); listeCiz();
   } else if (e === 'sil') {
-    if (A && v.uri) A.sil(v.uri);
+    if (A && v.uri) { A.sil(v.uri); A.otoCikar?.(v.uri); }
     videolar = videolar.filter(x => x.id !== v.id); yaz('nvb_videolar', videolar); listeCiz();
   }
 }
@@ -437,4 +450,90 @@ window.geriTusu = () => {
   return false;
 };
 
+// ------------------------------------------------------------ OTOMATİK INSTAGRAM
+let oto = { acik: false, saatler: ['19:00'], otoEkle: true, uret: true, kuyruk: [] };
+function otoYukle() {
+  if (!A?.otoDurum) return;
+  try { oto = JSON.parse(A.otoDurum()); } catch { }
+}
+const otoKayit = uri => (oto.kuyruk || []).find(k => k.uri === uri);
+const otoSirada = uri => otoKayit(uri)?.durum === 'bekliyor';
+function otoEtiket(uri) {
+  const k = otoKayit(uri); if (!k) return '';
+  if (k.durum === 'bekliyor') return ' · <span class="otoEt">📅 sırada</span>';
+  if (k.durum === 'paylasildi') return ' · <span class="otoEt ok">✓ Instagram\'da</span>';
+  return ` · <span class="otoEt hata">✗ ${esc(k.not || 'paylaşılamadı')}</span>`;
+}
+function otoSirayaEkle(uri, aciklama, baslik) {
+  if (!uri || !A?.otoEkle) return;
+  try { A.otoEkle(uri, aciklama || '', baslik || '', otoModu); } catch { }
+}
+function otoKaydet(degisen) {
+  Object.assign(oto, degisen);
+  try { A?.otoAyarKaydet?.(JSON.stringify({ acik: oto.acik, saatler: oto.saatler, otoEkle: oto.otoEkle, uret: oto.uret })); } catch { }
+  otoYukle(); otoCiz();
+}
+function otoCiz() {
+  const kutu = $('#otoKutu'); if (!kutu) return;
+  if (!A?.otoDurum) { kutu.innerHTML = '<div class="sinemaNot" style="text-align:left">Otomatik paylaşım sadece telefondaki uygulamada çalışır.</div>'; return; }
+  for (const k of ['acik', 'otoEkle', 'uret']) {
+    const sw = $('#oto-' + k);
+    sw.classList.toggle('acik', !!oto[k]);
+    sw.onclick = () => {
+      if (k === 'acik' && !oto.acik && !oto.erisilebilirlik) toast('Önce aşağıdan Erişilebilirlik iznini aç, yoksa paylaşım yapılamaz.', 4500);
+      otoKaydet({ [k]: !oto[k] });
+    };
+  }
+  const ch = $('#otoSaatler'); ch.innerHTML = '';
+  (oto.saatler || []).forEach(sa => {
+    const b = document.createElement('button'); b.className = 'saatCip'; b.innerHTML = `${esc(sa)} <i>✕</i>`;
+    b.onclick = () => otoKaydet({ saatler: oto.saatler.filter(x => x !== sa) });
+    ch.appendChild(b);
+  });
+  if (!(oto.saatler || []).length) ch.innerHTML = '<span class="sinemaNot">Henüz saat yok, aşağıdan ekle.</span>';
+  const izin = (id, ok, yazi) => { const e = $(id); e.classList.toggle('ok', !!ok); e.querySelector('button').textContent = ok ? '✓ Açık' : yazi; };
+  izin('#izErisim', oto.erisilebilirlik, 'Aç');
+  izin('#izYonetici', oto.yonetici, 'İzin ver');
+  izin('#izPil', oto.pil, 'Kaldır');
+  const bekleyen = (oto.kuyruk || []).filter(k => k.durum === 'bekliyor').length;
+  let d = '';
+  if (!oto.instagram) d += '⚠️ Instagram yüklü değil.<br>';
+  if (oto.acik && oto.sonraki) d += `Sıradaki paylaşım: <b>${new Date(oto.sonraki).toLocaleString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b><br>`;
+  else d += 'Otomatik paylaşım kapalı.<br>';
+  d += `Sırada <b>${bekleyen}</b> video bekliyor${!bekleyen && oto.uret ? ' (saat gelince önce bir tane üretilecek)' : ''}.`;
+  if (oto.sonSonuc) d += `<br>Son: ${esc(oto.sonSonuc)}`;
+  $('#otoDurum').innerHTML = d;
+}
+$('#otoSaatEkle').onclick = () => {
+  const v = $('#otoSaat').value;
+  if (!/^\d{2}:\d{2}$/.test(v)) return toast('Bir saat seç.');
+  if ((oto.saatler || []).includes(v)) return toast('Bu saat zaten var.');
+  otoKaydet({ saatler: [...(oto.saatler || []), v].sort() });
+  toast(`✓ Her gün ${v}'da paylaşılacak`);
+};
+$('#izErisim button').onclick = () => { A?.izinAc('erisim'); toast('Listeden "Neon Video Bot · Otomatik Instagram"ı bul ve aç.', 5000); };
+$('#izKisitli').onclick = e => { e.preventDefault(); A?.izinAc('kisitli'); toast('Sağ üstteki ⋮ menüsünden "Kısıtlanmış ayarlara izin ver"e dokun.', 6000); };
+$('#izYonetici button').onclick = () => A?.izinAc('yonetici');
+$('#izPil button').onclick = () => A?.izinAc('pil');
+$('#otoSimdi').onclick = () => {
+  if (!A?.otoSimdi) return toast('Bu sadece telefonda çalışır.');
+  if (!oto.erisilebilirlik) return toast('Önce Erişilebilirlik iznini aç.');
+  toast('Instagram açılıyor, telefona dokunma…', 4000);
+  setTimeout(() => A.otoSimdi(), 1200);
+};
+window.otoYenile = () => { otoYukle(); otoCiz(); if ($('#s-videolar').classList.contains('aktif')) listeCiz(); };
+// zamanlanmış saatte sırada video yoksa: bir video üret, sonra paylaşım devam etsin
+async function otoUretCalistir() {
+  sayfaAc('olustur');
+  // elle başlatılmış bir üretim sürüyorsa bitmesini bekle
+  while (calisiyor) await new Promise(r => setTimeout(r, 2000));
+  otoModu = true;
+  let n = 0;
+  try { n = await uretimBaslat(1); } finally { otoModu = false; }
+  try { A?.otoUretimBitti?.(n); } catch { }
+}
+window.otoUret = () => { otoUretCalistir(); return true; };
+
 apiDurum(); adetCiz(); ayarDoldur(); ozelGunCiz(); kaynakCiz();
+otoYukle(); otoCiz();
+try { if (A?.bekleyenKomut?.() === 'uret') setTimeout(() => window.otoUret(), 800); } catch { }
