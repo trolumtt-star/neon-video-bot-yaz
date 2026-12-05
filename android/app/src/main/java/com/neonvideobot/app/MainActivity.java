@@ -510,6 +510,7 @@ public class MainActivity extends Activity {
                 Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
                 int t = b == null ? Integer.MIN_VALUE : b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
                 o.put("pil", t == Integer.MIN_VALUE ? 0 : t / 10.0);
+                o.put("sarj", b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                 o.put("termal", pm == null ? 0 : pm.getCurrentThermalStatus());
                 double hr = -1;
@@ -520,6 +521,31 @@ public class MainActivity extends Activity {
                 o.put("headroom", hr);
             } catch (Exception ignored) { }
             return o.toString();
+        }
+
+        /**
+         * Soğutma modu. bas=true: ekranı en kısığa indir, "ekran açık kalsın"ı bırak ve (istenirse, cihaz
+         * yönetimi izni varsa) ekranı kapat. bas=false: eski hâline döndür. Dönüş: telefon şarjda mı.
+         */
+        @JavascriptInterface
+        public boolean sogut(boolean bas, boolean ekraniKapat) {
+            runOnUiThread(() -> {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.screenBrightness = bas || geceModunda ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                getWindow().setAttributes(lp);
+                if (bas) {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    if (ekraniKapat && OtoPaylasim.ekranAcik(MainActivity.this)) OtoPaylasim.ekraniKilitle(MainActivity.this);
+                } else if (uretimSuruyor) {
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
+            try {
+                Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                return b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         /** Soğuma molasında ekranı en kısık parlaklığa indirir (ekran da ısıtır). */
