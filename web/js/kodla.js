@@ -1,12 +1,10 @@
 // Video kodlama: WebCodecs (H.264 + AAC/Opus) + kendi MP4 paketleyicimiz.
 // Desteklenmezse MediaRecorder ile gerçek zamanlı kayda düşer.
 import { SR } from './ses.js';
-
-const bekle = ms => new Promise(r => setTimeout(r, ms));
-// Arka planda (ekran kapalı) zamanlayıcılar yavaşlatılır; MessageChannel yavaşlatılmaz
-const bosluk = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+// Arka planda (ekran kapalı) setTimeout yavaşlatılır; zaman.js'deki Worker zamanlayıcısı ve MessageChannel yavaşlatılmaz
+import { uyu, bosluk } from './zaman.js';
 const kuyrukBekle = enc => ('ondequeue' in enc)
-  ? new Promise(r => { const f = () => { enc.removeEventListener('dequeue', f); r(); }; enc.addEventListener('dequeue', f); setTimeout(f, 50); })
+  ? new Promise(r => { const f = () => { enc.removeEventListener('dequeue', f); r(); }; enc.addEventListener('dequeue', f); uyu(50).then(f); })
   : bosluk();
 
 // nefes: her ~1 saniyelik videoda bir çağrılır; ısınma korumasının yavaşlatıp bekletebildiği yer
@@ -219,7 +217,7 @@ async function kaydedici({ sure, fps, kare, ses, ilerleme, iptal }) {
     if (t >= sure) break;
     if (iptal()) { kayit.stop(); throw new Error('IPTAL'); }
     if (t >= 0) { kare(t); iz.requestFrame?.(); ilerleme(t / sure, ilk); }
-    await new Promise(r => requestAnimationFrame(r));
+    await (document.hidden ? uyu(1000 / fps) : new Promise(r => requestAnimationFrame(r)));
   }
   kayit.stop(); await bitti; ac.close();
   return new Blob(parcalar, { type: tip.split(';')[0] });

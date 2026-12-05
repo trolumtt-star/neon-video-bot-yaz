@@ -26,10 +26,19 @@ açıklama + hashtaglerle kendiliğinden paylaşılır. Sırada video yoksa (ist
   sadece zamanlanmış paylaşım sırasında dokunur. Android 13+ ayar gri görünürse: Uygulama bilgisi → ⋮ → *Kısıtlanmış ayarlara izin ver*.
 - **Cihaz yönetimi** izni: ekran kapalıyken paylaştıysa iş bitince ekranı tekrar kilitler (sadece "ekranı kilitle" yetkisi).
 - **Pil kısıtlaması**: kaldır ki Android uygulamayı uyutup saati kaçırmasın.
+- **İnternet kapalıysa**: Wi-Fi / mobil veriyi (seçtiğini) erişilebilirlikle İnternet panelinden ya da hızlı ayarlardan açar,
+  video Instagram'a yüklenince (yükleme yazısı kaybolup veri gönderimi durunca) **sadece kendi açtığını** kapatır,
+  ana ekrana döner ve ekran kapalıyken başladıysa ekranı kilitler. Yükleme 15 dk'yı geçerse interneti açık bırakır.
 - Ekran kilidi PIN/desen ise telefon kilidi kendisi açamaz: o saatte telefon açık olmalı ya da kilit "Kaydırma/Yok" olmalı.
 - Videolar sekmesinde her videonun durumu görünür (📅 sırada / ✓ Instagram'da / ✗ hata); *Otomatik sıraya al / Sıradan çıkar* ile elle yönet.
 - Kod: `OtoPaylasim.java` (sıra + alarm), `PaylasimErisimServisi.java` (Instagram adımları), `UyandirEtkinligi.java` (ekranı açıp Instagram'ı başlatır), `YoneticiAlici.java`.
 - Not: Instagram arayüzünü değiştirirse düğme adları değişebilir; o zaman `PaylasimErisimServisi` içindeki `ILERI / PAYLAS / TAMAM` listelerini güncelle.
+
+## 🌙 Ekran kapalıyken üretim
+Ekran kapanınca Android sayfadaki zamanlayıcıları dakikada bire kadar yavaşlatıyordu; üretim %70 civarında "takılıyordu".
+Beklemeler artık yavaşlatılmayan bir Web Worker zamanlayıcısıyla yapılıyor (`web/js/zaman.js`). Ek güvence: üretim ekran
+kapalıyken 60 sn ilerlemezse **gece modu** açılır (ekran en kısık, simsiyah, kilit ekranının üstünde); video bitince ekran
+kendisi kilitlenir. Dokunursan karartma kalkar, üretim sürer.
 
 ## 🌡️ Isınma koruması
 **Ayarlar → Isınma koruması** (varsayılan açık, sınır 41°C). Üretim sırasında pil sıcaklığına ve Android'in termal durumuna bakar:

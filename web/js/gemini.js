@@ -7,6 +7,7 @@ export function modelTemizle(m, varsayilan = 'gemini-3.5-flash-lite') {
 export const metinModelleri = ayar => [...new Set([modelTemizle(ayar.metinModeli), ...METIN_MODELLERI])];
 // Gemini: senaryo (JSON şemalı) + iki konuşmacılı Türkçe seslendirme
 import { pcmCoz, bolumle } from './ses.js';
+import { uyu } from './zaman.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
@@ -66,7 +67,7 @@ async function istek(ayar, model, govde, deneme = 3, durum = () => { }) {
     if (((r.status === 429 && !gunluk && i === 0) || r.status >= 500) && i < deneme - 1) {
       const bekle = r.status === 429 ? 15 : 6;
       durum(`Gemini yoğun (${r.status}), ${bekle} sn bekleniyor...`);
-      await new Promise(res => setTimeout(res, bekle * 1000));
+      await uyu(bekle * 1000);
       continue;
     }
     let mesaj = metin;
