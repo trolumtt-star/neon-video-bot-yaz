@@ -214,6 +214,22 @@ export function diyalogSirasi(s) {
   return [...s.giris, s.zil_tepki, s.saskinlik, ...s.anlatim, s.kapanis];
 }
 
+/** Reklam filmi anlatımı: tek konuşmacı, tüm cümleler tek istekte; sonra cümlelere bölünür. */
+export async function anlatimSeslendir(ayar, metinler, durum = () => { }) {
+  const model = modelTemizle(ayar.sesModeli, 'gemini-2.5-flash-preview-tts');
+  const metin = 'Aşağıdaki Türkçe reklam metnini işletmenin sahibi samimi, sıcak, güven veren ve enerjik bir sesle okuyor. ' +
+    'Her cümleden sonra bir saniye duraksa.\n\n' + metinler.join('\n\n');
+  durum('Anlatım seslendiriliyor (Gemini)…');
+  const j = await istek(ayar, model, {
+    contents: [{ parts: [{ text: metin }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: ayar.aiSes || 'Charon' } } } },
+  }, 4, durum);
+  const parca = j.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+  if (!parca) throw new Error('Gemini ses döndürmedi.');
+  const hz = +(/rate=(\d+)/.exec(parca.inlineData.mimeType || '')?.[1] || 24000);
+  return bolumle(pcmCoz(parca.inlineData.data, hz), metinler);
+}
+
 async function ttsIste(ayar, satirlar, konusmacilar, stil, durum) {
   const model = modelTemizle(ayar.sesModeli, 'gemini-2.5-flash-preview-tts');
   const metin = stil + '\n\n' + satirlar.map(([k, m]) => `${k}: ${m}`).join('\n');

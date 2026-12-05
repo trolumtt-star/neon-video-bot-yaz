@@ -22,6 +22,17 @@ Videolar sadece senin verdiğin bilgileri iddia eder; uydurma rakam, indirim ya 
 *Yapay zeka telefon asistanı* satan markalar için eski "telefonu yapay zeka açar" skeç tarzı
 **Ayarlar → Skeç tarzı**'nda duruyor.
 
+## 🎥 Reklam filmi (Gemini sahneleri yazar ve çizer)
+**Oluştur → 🎥 Reklam filmi.** İşletme sahibinin kendi işini anlattığı 25-45 saniyelik film:
+- Gemini, işletme bilgilerinden ve "reklamda ne vurgulansın" alanından (ya da o videoya yazdığın metinden) 5-7 sahnelik plan yazar.
+  Örn. nakliyeci: paketleme → kamyona yükleme → otoyolda kamyon → yeni eve taşıma → mutlu müşteri.
+- Hazır mekan uyuyorsa (sokak, meydan, sahil…) onu kullanır; uymuyorsa (ev içi, kamyon, dükkan, mutfak, atölye…)
+  **sahneyi kendisi çizer**: arka plan + hareketli nesneler (kamyon kayar, işçi koliyle yürür, ürün nabız gibi atar).
+- Her sahneyi işletme sahibinin ağzından anlatır (Gemini sesi ya da telefonun sesi), altyazı + müzik + marka kapanışı eklenir.
+- Güvenlik: Gemini'nin yazdığı hiçbir kod çalıştırılmaz. Çizimler SVG olarak gelir, betik/dış bağlantı/gömülü içerik
+  temizlenir ve sadece resim olarak çizilir (`js/svgSahne.js`). Plan ve çizim: `js/reklamFilm.js`.
+- Gemini anahtarı yoksa hazır sahnelerle kısa tanıtım yapılır; ücretsiz anahtar yeterlidir (resim/video modeli kullanılmaz).
+
 ## ⬇️ İndir
 **[NeonVideoBot.apk (son sürüm)](../../releases/latest/download/NeonVideoBot.apk)**
 

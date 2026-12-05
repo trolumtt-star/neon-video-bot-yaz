@@ -3,6 +3,7 @@
 // primitifleri ile eli kolu ayağı ayrı hareket eden insanlar, dalgalanan Türk bayrağı ve mekanlar.
 // planla() ile hazırlanan sahne planını kare kare çizer: cizici(plan).kare(t) -> canvas
 
+import { ozelCiz } from './svgSahne.js';
 export const OW = 1080, OH = 1920, FPS = 30;
 const W = OW, H = OH;
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -385,10 +386,10 @@ MEKAN.meydan = {
     const r = rnd(12), cols = [[214, 190, 160], [196, 170, 150], [226, 214, 190], [200, 186, 170]];
     for (let i = 0; i < 7; i++) { const x0 = -36 + i * 10.5, h = 14 + r() * 10; quad([[x0, 0, 46], [x0 + 10, 0, 46], [x0 + 10, h, 46], [x0, h, 46]], cols[i % 4]);
       for (let fl = 1; fl * 3 < h - 1; fl++) for (let k = 0; k < 3; k++) { const yan = gece ? r() < .7 : false; quad([[x0 + 1 + k * 3, fl * 3, 45.9], [x0 + 2.3 + k * 3, fl * 3, 45.9], [x0 + 2.3 + k * 3, fl * 3 + 1.6, 45.9], [x0 + 1 + k * 3, fl * 3 + 1.6, 45.9]], yan ? [255, 210, 120] : [60, 70, 84], yan ? 2 : 1); } }
-    // dev sarkan bayrak
-    { const a = P(-8, 21, 45.6), b = P(8, 21, 45.6), c = P(-8, 10.3, 45.6), fl = bayrakDoku(); if (a && b && c) add(a.z - 1, () => { X.save(); X.setTransform((b.x - a.x) / 900, (b.y - a.y) / 900, (c.x - a.x) / 600, (c.y - a.y) / 600, a.x, a.y); X.drawImage(fl, 0, 0); X.restore(); if (ISIK < .9) { X.fillStyle = `rgba(0,0,20,${(1 - ISIK) * .5})`; X.fillRect(a.x, a.y, b.x - a.x, c.y - a.y); } }); }
+    // dev sarkan bayrak (reklam filmlerinde kapalı)
+    if (sh.bayrak !== false) { const a = P(-8, 21, 45.6), b = P(8, 21, 45.6), c = P(-8, 10.3, 45.6), fl = bayrakDoku(); if (a && b && c) add(a.z - 1, () => { X.save(); X.setTransform((b.x - a.x) / 900, (b.y - a.y) / 900, (c.x - a.x) / 600, (c.y - a.y) / 600, a.x, a.y); X.drawImage(fl, 0, 0); X.restore(); if (ISIK < .9) { X.fillStyle = `rgba(0,0,20,${(1 - ISIK) * .5})`; X.fillRect(a.x, a.y, b.x - a.x, c.y - a.y); } }); }
     box(-2.5, 2.5, 0, 1.2, 30, 34, [190, 178, 160]); cap([0, 1.2, 32], [0, 9, 32], .5, [206, 194, 172]); // anıt
-    direkBayrak(-14, 20, 18, t); direkBayrak(14, 20, 18, t);
+    if (sh.bayrak !== false) { direkBayrak(-14, 20, 18, t); direkBayrak(14, 20, 18, t); }
     if (gece) for (const x of [-20, -10, 10, 20]) { cap([x, 0, 8], [x, 5, 8], .07, [40, 40, 44]); puff([x, 5.1, 8], 1.6, [255, 220, 150], .7); }
   },
   yer(n, i, r, ft) {
@@ -404,7 +405,7 @@ MEKAN.okul = {
     for (let fl = 0; fl < 3; fl++) for (let k = 0; k < 10; k++) { const x = -21 + k * 4.4; quad([[x, 1.6 + fl * 4, 29.95], [x + 2, 1.6 + fl * 4, 29.95], [x + 2, 3.4 + fl * 4, 29.95], [x, 3.4 + fl * 4, 29.95]], [70, 96, 120]); }
     box(-2, 2, 0, 3.4, 29.6, 30, [120, 80, 50]); box(-25, 25, 13, 14, 29.5, 40.5, [170, 70, 60]);
     const r = rnd(4); for (let i = 0; i < 10; i++) { const x = (i < 5 ? -1 : 1) * (28 + r() * 14), z = 10 + i * 3 + r() * 4; cap([x, 0, z], [x, 2.5, z], .18, [90, 64, 40]); ball([x, 4, z], 2 + r(), [70, 120, 60]); }
-    direkBayrak(0, 22, 12, t);
+    if (sh.bayrak !== false) direkBayrak(0, 22, 12, t);
     box(-30, 30, 0, 1.2, 46, 46.4, [190, 186, 180]);
   },
   yer(n, i, r, ft) {
@@ -431,7 +432,7 @@ MEKAN.tepe = {
   ciz(t, sh) {
     zemin(-200, 200, -20, 160, [78, 100, 56], 1, 0, 950);
     ball([0, -60, 40], 66, [74, 90, 56], 300); ball([-60, -40, 120], 60, [62, 74, 50], 500); ball([70, -50, 140], 70, [58, 70, 48], 520);
-    direkBayrak(0, 30, 16, t, sh.yariBayrak, 7);
+    if (sh.bayrak !== false) direkBayrak(0, 30, 16, t, sh.yariBayrak, 7);
   },
   yer(n, i, r, ft) {
     if (ft) { const sl = [[-.8, 9], [.8, 9.2], [-2.2, 10], [2.2, 10.2]]; const s = sl[i % 4]; return { x: s[0] + Math.floor(i / 4) * 1.6, z: s[1] + Math.floor(i / 4) * 1.4, th: 0 }; }
@@ -463,9 +464,18 @@ function yazi(s, x, y, size, al, o = {}) {
 }
 function sar(s, size, maxW, o = {}) { X.save(); X.font = `${o.w || 700} ${size}px ${o.f || 'Inter, sans-serif'}`; const ws = String(s).split(/\s+/), ls = []; let cur = ''; for (const w of ws) { const tt = cur ? cur + ' ' + w : w; if (X.measureText(tt).width > maxW && cur) { ls.push(cur); cur = w; } else cur = tt; } if (cur) ls.push(cur); X.restore(); return ls; }
 function cokSatir(s, x, y, size, lh, maxW, al, o = {}) { const ls = sar(s, size, maxW, o); ls.forEach((l, i) => yazi(l, x, y + (i - (ls.length - 1) / 2) * lh, size, al, o)); return ls.length; }
+function altyaziCiz(metin, al) {
+  const ls = sar(metin, 46, 880, { w: 600 }).slice(0, 4), lh = 60, kh = ls.length * lh + 44, y0 = H - 110 - kh;
+  X.save(); X.globalAlpha = cl(al); X.fillStyle = 'rgba(8,6,10,.72)';
+  X.beginPath(); X.roundRect ? X.roundRect(60, y0, W - 120, kh, 28) : X.rect(60, y0, W - 120, kh); X.fill(); X.restore();
+  ls.forEach((l, i) => yazi(l, W / 2, y0 + 22 + lh / 2 + i * lh, 46, al, { w: 600, sb: 0 }));
+}
 function markaCiz(marka, cx, cy, al) {
-  X.save(); X.globalAlpha = al; X.font = '800 112px Inter, sans-serif'; X.textAlign = 'center'; X.textBaseline = 'middle';
-  const ad = String(marka || '').toLocaleUpperCase('tr-TR'), w = X.measureText(ad).width, rx = cx + w / 2 + 70;
+  const ad = String(marka || '').toLocaleUpperCase('tr-TR');
+  let fs = 112; X.font = `800 ${fs}px Inter, sans-serif`;
+  while (fs > 54 && X.measureText(ad).width > W - 280) { fs -= 6; X.font = `800 ${fs}px Inter, sans-serif`; }
+  X.save(); X.globalAlpha = al; X.font = `800 ${fs}px Inter, sans-serif`; X.textAlign = 'center'; X.textBaseline = 'middle';
+  const w = X.measureText(ad).width, rx = cx + w / 2 + 70;
   X.fillStyle = '#F7F7FA'; X.fillText(ad, cx - 40, cy);
   X.shadowColor = '#FF1F3D'; X.shadowBlur = 22; X.fillStyle = '#FF1F3D'; X.strokeStyle = '#FF1F3D';
   X.beginPath(); X.arc(rx - 40, cy, 13, 0, 7); X.fill(); X.lineWidth = 9; X.beginPath(); X.arc(rx - 40, cy, 32, 0, 7); X.stroke(); X.globalAlpha = al * .45; X.lineWidth = 7; X.beginPath(); X.arc(rx - 40, cy, 50, 0, 7); X.stroke();
@@ -496,7 +506,8 @@ export function cizici(plan) {
     if (t >= plan.kapanisBas) { kapanis(t); serit(); return cv; }
     const sh = plan.sahneler.find(s => t >= s.bas && t < s.bas + s.sure) || plan.sahneler[plan.sahneler.length - 1];
     const lt = t - sh.bas, u = lt / sh.sure;
-    if (sh.mekan !== 'siyah') {
+    if (sh.mekan === 'ozel') { ozelCiz(X, sh, lt, u); vinyet(.32); }
+    else if (sh.mekan !== 'siyah') {
       gok(sh.zaman, t, sh.efekt); FOGK = sh.efekt.includes('sis') ? .02 : ({ anitkabir: .009, meydan: .008, cephe: .0045, tepe: .004, sahil: .004, okul: .006 }[sh.mekan] ?? .0085);
       kamera(sh, u, lt); MEKAN[sh.mekan].ciz(t, sh);
       for (const a of sh.aktorler) aktorCiz(a, t, u, sh);
@@ -527,6 +538,12 @@ export function cizici(plan) {
       if (sh.yaziKonum === 'ust') { const g = X.createLinearGradient(0, 0, 0, H * .3); g.addColorStop(0, `rgba(0,0,0,${ya * .5})`); g.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = g; X.fillRect(0, 0, W, H * .3); }
       if (sh.vurgu) cokSatir(sh.yazi, W / 2, y, 150, 160, 980, ya, { w: 800 });
       else cokSatir(sh.yazi, W / 2, y, 70, 92, 940, ya, { w: 800 });
+    }
+    // altyazı: işletme sahibinin anlatımı
+    if (sh.anlatim) {
+      const a0 = .35, a1 = sh.anlatimSure ? a0 + sh.anlatimSure + .35 : sh.sure - .5;
+      const al = seg(lt, a0, a0 + .25) * (1 - seg(lt, a1, a1 + .3));
+      if (al > 0) altyaziCiz(sh.anlatim, al);
     }
     // geçiş: siyaha kararma
     const kenar = Math.min(seg(lt, 0, .45), 1 - seg(lt, sh.sure - .4, sh.sure));

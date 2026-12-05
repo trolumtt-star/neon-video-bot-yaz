@@ -29,6 +29,22 @@ function wavCoz(b64) {
   return yenidenOrnekle(o, hz, SR);
 }
 
+/** Reklam filmi anlatımı: telefonun Türkçe sesiyle her cümleyi ayrı okur (internetsiz). */
+export async function telefonlaAnlat(metinler, durum = () => { }) {
+  const liste = telefonSesleri();
+  if (!liste.length) throw new Error('Telefonda Türkçe ses bulunamadı (Ayarlar > Metin okuma > Google > Türkçe ses verisini indir).');
+  const yerel = liste.filter(v => v.yerel);
+  const ad = (yerel.length ? yerel : liste)[0].ad;
+  const sonuc = [];
+  for (let i = 0; i < metinler.length; i++) {
+    durum(`Anlatım seslendiriliyor ${i + 1}/${metinler.length}`);
+    await bosluk();
+    const b64 = window.Android.tts(metinler[i], ad, 0.95, 1.02);
+    sonuc.push(b64 ? bolumle(wavCoz(b64), [metinler[i]])[0] : null);
+  }
+  return sonuc;
+}
+
 export async function telefonlaSeslendir(ayar, s, durum = () => { }) {
   const liste = telefonSesleri();
   if (!liste.length) throw new Error('Telefonda Türkçe ses bulunamadı (Ayarlar > Metin okuma > Google > Türkçe ses verisini indir).');
