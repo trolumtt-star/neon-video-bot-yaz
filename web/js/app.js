@@ -21,7 +21,7 @@ const VARSAYILAN = {
   hashtagler: '#yapayzeka #esnaf #işletme #girişimci #reels #keşfet',
   ekTalimat: '', palet: 'kirmizi', aiSes: 'Zephyr', sesMotoru: 'telefon', muzik: true,
   metinModeli: 'gemini-3.5-flash-lite', sesModeli: 'gemini-2.5-flash-preview-tts', adet: 3, kaynak: 'otomatik', dongu: true,
-  isiKoruma: true, isiSinir: '41',
+  isiKoruma: true, isiSinir: '41', isiEkranKapat: true,
 };
 const oku = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } };
 const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
@@ -59,7 +59,7 @@ function sayfaAc(ad) {
   if (ad === 'videolar') listeCiz();
   if (ad === 'senaryolar') senListeCiz();
   if (ad === 'olustur') kaynakCiz();
-  if (ad === 'ayarlar') { otoYukle(); otoCiz(); }
+  if (ad === 'ayarlar') { otoYukle(); otoCiz(); isiAyarCiz(); }
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => sayfaAc(b.dataset.s));
 function apiDurum() {
@@ -96,7 +96,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const ALANLAR = ['apiKey', 'marka', 'urun', 'slogan', 'cta', 'iletisim', 'sektorler', 'ekTalimat', 'palet', 'aiSes', 'sesMotoru', 'metinModeli', 'sesModeli', 'isiSinir'];
 function ayarDoldur() {
   ALANLAR.forEach(k => { const e = $('#' + k); if (e) e.value = ayar[k] ?? ''; });
-  for (const k of ['muzik', 'dongu', 'isiKoruma']) {
+  for (const k of ['muzik', 'dongu', 'isiKoruma', 'isiEkranKapat']) {
     const sw = $('#sw-' + k); if (!sw) continue;
     sw.classList.toggle('acik', !!ayar[k]);
     sw.onclick = () => { ayar[k] = !ayar[k]; sw.classList.toggle('acik', ayar[k]); yaz('nvb_ayar', ayar); kaynakCiz(); };
@@ -104,6 +104,7 @@ function ayarDoldur() {
 }
 $('#goster').onclick = () => { const i = $('#apiKey'); i.type = i.type === 'password' ? 'text' : 'password'; $('#goster').textContent = i.type === 'password' ? 'Göster' : 'Gizle'; };
 $('#anahtarAl').onclick = e => { e.preventDefault(); disAc('https://aistudio.google.com/apikey'); };
+$('#isiSinir').onchange = e => { ayar.isiSinir = e.target.value; yaz('nvb_ayar', ayar); toast(`✓ Isınma sınırı ${ayar.isiSinir}°C`); };
 $('#kaydet').onclick = () => {
   ALANLAR.forEach(k => { const e = $('#' + k); if (e) ayar[k] = e.value.trim(); });
   if (!ayar.metinModeli) ayar.metinModeli = VARSAYILAN.metinModeli;
@@ -252,56 +253,67 @@ async function uretimBaslat(adet) {
 $('#durdurBtn').onclick = () => { iptalIstek = true; toast('Durduruluyor…'); };
 
 // ------------------------------------------------------------ ISINMA KORUMASI
-// Pil sıcaklığı + Android'in termal durumuna bakar. Ilıksa üretimi yavaşlatır,
-// sınırı geçtiyse ekranı karartıp telefon soğuyana kadar bekler, sonra kaldığı yerden devam eder.
+// Sadece SENİN sınırına bakar: sınırın altında üretim tam hızda sürer, hiç yavaşlamaz.
+// Sınır geçilince SOĞUTMA MODU: tüm çizim/kodlama durur, ekran kapanır (ya da en kısığa iner),
+// şarjdaysa uyarılır; pil sıcaklığı sınırın 2°C altına inince kaldığı yerden tam hızla devam eder.
+// Tek istisna: Android "kritik ısı" derse (telefon kendini korumaya başlar) sınırı beklemeden soğutur.
+const KRITIK = 4; // PowerManager.THERMAL_STATUS_CRITICAL
 function isiOku() {
   try { const o = JSON.parse(A?.isiDurum?.() || 'null'); if (o) return o; } catch { }
   return null;
 }
 function isiSeviye(o, sinir) {
   if (!o) return 'normal';
-  const pil = o.pil || 0, t = o.termal ?? 0, hr = o.headroom ?? -1;
-  if (pil >= sinir || t >= 3 || hr >= 0.95) return 'sicak';   // 3 = THERMAL_STATUS_SEVERE
-  if (pil >= sinir - 2 || t >= 2 || hr >= 0.8) return 'ilik'; // 2 = THERMAL_STATUS_MODERATE
+  if ((o.pil || 0) >= sinir || (o.termal ?? 0) >= KRITIK) return 'sicak';
+  if ((o.pil || 0) >= sinir - 1.5) return 'ilik'; // sadece bilgi: renk değişir, üretim yavaşlamaz
   return 'normal';
 }
 function isiYaz(o, ek = '') {
   const e = $('#isiYazi'); if (!e) return;
   if (!o || !ayar.isiKoruma) { e.textContent = ''; return; }
-  const sv = isiSeviye(o, Number(ayar.isiSinir) || 41);
+  const sinir = Number(ayar.isiSinir) || 41;
+  const sv = isiSeviye(o, sinir);
   e.className = 'isiYazi ' + sv;
-  e.textContent = `🌡️ ${o.pil ? o.pil.toFixed(1) + '°C' : ''}${sv === 'ilik' ? ' · ısınıyor, yavaşladı' : ''}${ek}`;
+  e.textContent = `🌡️ ${o.pil ? o.pil.toFixed(1) + '°C' : ''} / sınır ${sinir}°C${o.sarj ? ' · 🔌 şarjda' : ''}${ek}`;
 }
-let sonIsi = 0;
+let sonIsi = 0, sogutuluyor = false;
 async function isiNefes(videoArasi = false) {
   if (!ayar.isiKoruma || !A?.isiDurum) return;
   const simdi = Date.now();
-  if (!videoArasi && simdi - sonIsi < 1500) return; // termal API saniyede birden sık okunmasın
+  if (!videoArasi && simdi - sonIsi < 1500) return;
   sonIsi = simdi;
   const sinir = Number(ayar.isiSinir) || 41;
-  let o = isiOku(), sv = isiSeviye(o, sinir);
+  let o = isiOku();
   isiYaz(o);
-  if (sv === 'ilik') { try { A.nabiz?.(); } catch { } await uyu(videoArasi ? 3000 : 900); return; }
-  if (sv !== 'sicak') return;
-  // soğuma molası
-  try { A.ekranKarart?.(true); } catch { }
-  const bas = Date.now();
-  toast('🌡️ Telefon çok ısındı, soğuyana kadar mola veriliyor. Üretim kendiliğinden devam edecek.', 6000);
-  while (!iptalIstek && Date.now() - bas < 25 * 60 * 1000) {
+  if (isiSeviye(o, sinir) !== 'sicak') return;
+
+  // ---- SOĞUTMA MODU
+  sogutuluyor = true;
+  const kritik = (o.termal ?? 0) >= KRITIK && (o.pil || 0) < sinir;
+  let sarj = false;
+  try { sarj = !!A.sogut?.(true, ayar.isiEkranKapat !== false); } catch { }
+  toast(`🧊 Soğutma modu: ${kritik ? 'Android kritik ısınma bildirdi' : `pil ${o.pil.toFixed(1)}°C, sınır ${sinir}°C`}. Üretim durdu${ayar.isiEkranKapat !== false ? ', ekran kapatılıyor' : ''}.${sarj ? ' 🔌 Şarjdan çıkarırsan çok daha hızlı soğur.' : ''}`, 7000);
+  const bas = Date.now(), hedef = sinir - 2;
+  while (!iptalIstek && Date.now() - bas < 30 * 60 * 1000) {
     const d = Math.round((Date.now() - bas) / 1000);
-    const yazi = `Soğuma molası · ${o?.pil ? o.pil.toFixed(1) + '°C' : ''} · ${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
-    $('#olusturAlt').textContent = '🌡️ soğuyor';
-    isiYaz(o, ' · soğuma molası');
-    try { A.bildirim(yazi, -1); A.nabiz?.(); } catch { }
+    const sure = `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
+    $('#olusturAlt').textContent = '🧊 soğuyor';
+    isiYaz(o, ` · soğutma ${sure} · ${hedef}°C'ye inince devam`);
+    try { A.bildirim(`🧊 Soğutma modu · ${o?.pil ? o.pil.toFixed(1) : '?'}°C → ${hedef}°C · ${sure}${o?.sarj ? ' · şarjdan çıkar' : ''}`, -1); A.nabiz?.(); } catch { }
     await uyu(5000);
-    o = isiOku();
-    // sınırın 3 derece altına inip termal durum normale dönünce devam
-    if (o && (o.pil || 0) <= sinir - 3 && (o.termal ?? 0) < 2 && (o.headroom ?? -1) < 0.8) break;
+    o = isiOku() || o;
+    if ((o.pil || 0) <= hedef && (o.termal ?? 0) < 3) break;
   }
-  try { A.ekranKarart?.(false); } catch { }
+  try { A.sogut?.(false, false); } catch { }
+  sogutuluyor = false;
   sonIsi = Date.now();
   isiYaz(o);
-  if (!iptalIstek) toast('✓ Telefon soğudu, devam ediliyor', 3000);
+  if (!iptalIstek) { toast('✓ Telefon soğudu, tam hızla devam ediliyor', 3000); try { A.bildirim('Video üretiliyor', -1); } catch { } }
+}
+function isiAyarCiz() {
+  const e = $('#isiSimdi'); if (!e) return;
+  const o = isiOku();
+  e.textContent = o?.pil ? `Şu an pil: ${o.pil.toFixed(1)}°C${o.sarj ? ' (şarjda)' : ''}` : '';
 }
 window.uretimiDurdur = () => { iptalIstek = true; };
 
@@ -365,7 +377,7 @@ async function birVideo(i) {
     iptal: () => iptalIstek, nefes: isiNefes,
     ilerleme: (p, tv) => {
       bar(p, `Video ${i + 1} çiziliyor`); $('#olusturAlt').textContent = `%${Math.round(p * 100)}`;
-      if (tv && !document.hidden) onizCtx.drawImage(tv, 0, 0, 270, 480);
+      if (tv && !document.hidden && !sogutuluyor) onizCtx.drawImage(tv, 0, 0, 270, 480);
     },
   });
   adim('video', 'tamam');
@@ -428,7 +440,7 @@ async function birSinema(i) {
     iptal: () => iptalIstek, nefes: isiNefes,
     ilerleme: (p, tv) => {
       bar(p, `Film ${i + 1} çiziliyor`); $('#olusturAlt').textContent = `%${Math.round(p * 100)}`;
-      if (tv && !document.hidden) onizCtx.drawImage(tv, 0, 0, 270, 480);
+      if (tv && !document.hidden && !sogutuluyor) onizCtx.drawImage(tv, 0, 0, 270, 480);
     },
   });
   adim('video', 'tamam');

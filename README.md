@@ -41,10 +41,13 @@ kapalıyken 60 sn ilerlemezse **gece modu** açılır (ekran en kısık, simsiya
 kendisi kilitlenir. Dokunursan karartma kalkar, üretim sürer.
 
 ## 🌡️ Isınma koruması
-**Ayarlar → Isınma koruması** (varsayılan açık, sınır 41°C). Üretim sırasında pil sıcaklığına ve Android'in termal durumuna bakar:
-- Sınıra 2°C kala üretim **yavaşlar** (her saniyelik videodan sonra kısa mola).
-- Sınır geçilince ya da Android "ciddi ısınma" derse **soğuma molası**: ekran en kısığa iner, telefon sınırın 3°C altına inene kadar beklenir, sonra kaldığı yerden devam eder (en fazla 25 dk).
-- Videolar arasında da aynı kontrol yapılır; ilerleme kartında anlık sıcaklık görünür.
+**Ayarlar → Isınma koruması** (varsayılan açık, sınır 41°C; seçim anında kaydedilir). Sadece senin sınırına bakar:
+sınırın altında üretim **tam hızda** sürer. Sınır geçilince **soğutma modu**:
+- tüm çizim ve video kodlama durur (işlemci/ekran kartı boşa çıkar), önizleme çizilmez
+- ekran kapanır (cihaz yönetimi izni + "Soğuturken ekranı kapat" açıksa) ya da en kısığa iner, "ekran açık kalsın" bırakılır
+- şarjdaysa uyarır (şarj en büyük ısı kaynaklarından)
+- pil sıcaklığı sınırın 2°C altına inince kaldığı yerden tam hızla devam eder (en fazla 30 dk bekler)
+- tek istisna: Android "kritik ısınma" (THERMAL_STATUS_CRITICAL) bildirirse sınırı beklemeden soğutur
 
 ## Kullanım
 1. APK'yı kur, uygulamayı aç.
