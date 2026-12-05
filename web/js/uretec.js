@@ -177,12 +177,12 @@ const KANCA = [
   ['Bu {meslek} artık hiç {sk} kaçırmıyor', 'kaçırmıyor'], ['{mi} gelen {sk} kimde kaldı?', 'kimde'],
 ];
 const MEKAN_IFADE = { araba: 'Trafikteyken', yuruyus: 'Yürürken', pazar: 'Pazarda', balik: 'Balık tutarken', durak: 'Otobüs beklerken', park: 'Parkta', sahil: 'Sahilde çay içerken', kafe: 'Kahve içerken', dukkan_onu: 'Çay molasında' };
-const SONUC_KELIME = { siparis: 'sipariş', randevu: 'randevu', rezervasyon: 'rezervasyon', teklif: 'iş' };
+const SONUC_KELIME = { siparis: 'sipariş', randevu: 'randevu', rezervasyon: 'rezervasyon', teklif: 'iş', bilgi: 'müşteri' };
 const EMOJI = ['📞', '🤖', '🔥', '😂', '😮', '✅', '💸', '🚀', '👀', '☕'];
 
 // ------------------------------------------------------------ çağrı kurgusu
 function cagriKur(m, isl, d) {
-  const u1 = rnd(m.u), u2 = rnd(m.u.filter(x => x !== u1)) || u1;
+  const u1 = m.ilk || rnd(m.u), u2 = rnd(m.u.filter(x => x !== u1)) || u1;
   const n1 = rnd(['bir', 'iki', 'üç', 'dört']), n2 = rnd(['bir', 'iki']);
   const gun = rnd(GUN), sa = saat();
   const adSoyad = `${rnd(sans(0.5) ? ERKEK : KADIN)} ${rnd(SOYAD)}`;
@@ -220,6 +220,12 @@ function cagriKur(m, isl, d) {
     const tl = c[1].metin.toLocaleLowerCase('tr-TR');
     const ne = tl.includes(v.ay.toLocaleLowerCase('tr-TR')) ? v.ay.replace(/'.*$/, '').replace(/da$|ta$|de$/, '') : gun;
     sonuc = { tur: 'Rezervasyon', baslik: `${buyuk(u1)} · ${buyuk(ne)}`, detay: `${adSoyad} · ${/balayı|çift/.test(u1) ? 'iki' : kisi} kişi` };
+  } else if (m.tip === 'bilgi') {
+    c.push({ kim: 'musteri', metin: S(['{u1} hakkında bilgi alabilir miyim?', 'Merhaba, {u1} ile ilgileniyorum.', '{u1} tam olarak nasıl işliyor?', '{u1} için arıyorum, yardımcı olur musunuz?']) });
+    c.push({ kim: 'ai', metin: S(['Tabii! Size en uygun seçeneği birlikte bulalım.', 'Memnuniyetle! Neye ihtiyacınız var, onu konuşalım.', 'Elbette, hemen anlatayım. Adınızı alabilir miyim?']) });
+    c.push({ kim: 'musteri', metin: S(['Adım {adSoyad}, {gun} başlamak istiyorum.', '{adSoyad}. Detayları mesajla atar mısınız?', 'Ben {adSoyad}, hemen başlayalım.']) });
+    c.push({ kim: 'ai', metin: S(['Kaydınızı aldım, detaylar mesajla geliyor!', 'Harika, {gun} her şey hazır olacak!', 'Tamamdır, sizi arayıp bilgilendireceğiz!']) });
+    sonuc = { tur: 'Yeni müşteri', baslik: buyuk(u1), detay: `${adSoyad} · ${buyuk(gun)}` };
   } else {
     c.push({ kim: 'musteri', metin: S(['{u1} için fiyat alabilir miyim?', 'Acil {u1} lazım, gelebilir misiniz?', '{u1} yaptırmak istiyorum, ne zaman müsaitsiniz?']) });
     c.push({ kim: 'ai', metin: S(['Tabii! Adresinizi ve uygun gününüzü alayım.', 'Hemen ayarlayalım. Adres neresi?', 'Ustamızı yönlendireyim, adresiniz?']) });
@@ -247,7 +253,10 @@ const ZAMANLAR = ['sabah', 'ogle', 'ogle', 'aksam', 'aksam', 'gece'];
 
 // ------------------------------------------------------------ ana fonksiyon
 export function rastgeleSenaryo(ayar = {}) {
-  const marka = ayar.marka || 'Yankı AI';
+  // "asistan" tarzı: yapay zeka telefon asistanı satan markalar için (telefonu yapay zeka açar).
+  // Diğer herkes için genel skeç: her işletmenin kendi ürününe göre.
+  if (ayar.skecTuru !== 'asistan') return genelSenaryo(ayar);
+  const marka = ayar.marka || 'Markan';
   const m = rnd(MESLEK);
   let mekan = rnd(MEKANLAR);
   if (mekan === 'balik' && sans(0.3)) mekan = rnd(MEKANLAR);
@@ -308,3 +317,117 @@ export function rastgeleSenaryo(ayar = {}) {
   hafizaKaydet();
   return { baslik, aciklama, kanca, kanca_vurgu: vurgu, mekan, zaman, A, B, giris, zil_tepki, cagri, sonuc, saskinlik, anlatim, kapanis, panel_kartlari, istatistik };
 }
+
+// ============================================================ GENEL SKEÇ (her işletme için)
+// Kurgu: B'nin bir derdi var → A "{marka}" diyor → arıyorlar, {marka} işi hemen hallediyor →
+// B şaşırıyor → A telefonunda markanın sayfasını gösterip öne çıkanları anlatıyor → B ikna.
+// Not: Türkçe ek uyumu bozulmasın diye marka adına ek getirilmez ("{marka} ile", "{marka} var ya").
+const G_DERT = {
+  siparis: ['Akşama misafir var {h}, {u1} lazım ama nereden alsam bilmiyorum.', 'Canım {u1} çekti {h}, iyisini nerede bulurum?', 'Geçen aldığım {u1} rezalet çıktı {h}.', 'Doğru dürüst bir {tur} bulamadım {h}.', 'Evde herkes {u1} istiyor {h}, ben de şaşırdım kaldım.', 'Her yerden aldım {h}, {u1} bir türlü tutmuyor.'],
+  randevu: ['{u1} yaptırmam lazım {h}, güvendiğim bir yer yok.', 'Her yer dolu {h}, {u1} için yer bulamıyorum.', 'Geçen gittiğim {tur} hiç memnun etmedi {h}.', 'Haftalardır {u1} işini erteliyorum {h}.', 'Bir {tur} lazım {h}, ama kime gideceğimi bilmiyorum.'],
+  rezervasyon: ['{gun} için {u1} lazım {h}, her yer dolu.', 'Güzel bir {tur} arıyorum {h}, önerin var mı?', 'Bu sefer {u1} işini sağlama almak istiyorum {h}.', 'Geçen sefer yer bulamadık, rezil olduk {h}.'],
+  teklif: ['{u1} işi çıktı {h}, kime yaptırsam bilmiyorum.', 'Usta bulamıyorum {h}, {u1} lazım.', 'Geçen çağırdığım adam {u1} işini yarım bıraktı {h}.', 'Herkes başka fiyat söylüyor {h}, {u1} için kafam karıştı.'],
+  bilgi: ['{u1} lazım {h}, ama hangisini seçeceğimi bilmiyorum.', '{u1} konusunda biraz araştırma yapıyorum {h}.', 'Bir {tur} arıyorum {h}, kafam karıştı.', 'Herkes başka bir şey öneriyor {h}, {u1} için ne yapayım?'],
+};
+const G_ONERI = ['{marka} diye bir yer var, tam sana göre.', 'Sana {marka} lazım {h}.', 'Ben bu işi hep {marka} ile çözüyorum.', 'Hiç düşünme, {marka} var.', '{marka} derim, başka yere bakma.', 'Ben de aynı dertteydim, {marka} ile kurtuldum.', 'Senin derdinin çaresi belli: {marka}.'];
+const G_SUPHE = ['Güvenilir mi peki?', 'Nasıl yani, o kadar iyi mi?', 'Daha önce hiç duymadım.', 'Uğraştırmaz mı?', 'Emin misin {h}?', 'Herkes öyle diyor ama...'];
+const G_ARA = ['Dur, şimdi arıyorum, dinle.', 'Bekle, hemen arayalım.', 'Ver telefonu, ben arayayım.', 'Şimdi göreceksin, arıyorum.', 'Hoparlöre alıyorum, dinle bak.', 'Lafla olmaz, hemen arayalım.'];
+const G_SASKIN = ['Bu kadar kolay mıydı?', 'Vay, ne hızlı hallettiler!', 'Bir dakikada iş bitti ya!', 'Hiç uğraşmadık bile {h}!', 'Ne kibar konuştular {h}!', 'Oha, bu kadar mı?'];
+const G_ANLAT = ['{fark}, benim için en önemlisi bu.', 'Bir de {fark}, daha ne olsun.', 'Ben onları {fark} diye seviyorum.', 'Bak, {fark}. Gör kendin.'];
+const G_ANLAT_YEDEK = ['Her seferinde aynı özen, hiç şaşmıyor.', 'Ben çok memnunum, sen de dene gör.', 'Bir kere denedim, bir daha başka yere gitmedim.', 'İşini bilen insanlar, ondan rahatım.'];
+const G_KAPANIS = ['Tamam, ben de artık {marka} ile devam!', 'Bundan sonra adresim belli: {marka}!', 'İkna oldum, numarayı kaydettim!', 'Bunu daha önce niye söylemedin?!', 'Haftaya ben de oradayım!', 'Valla herkese söyleyeceğim bunu!'];
+const G_KANCA = [
+  ['Arkadaşının derdine bir telefonla çözüm', 'çözüm'], ['{u1} arayanlar bunu izlesin', 'izlesin'], ['Bir dakikada halletti, arkadaşı şok', 'şok'],
+  ['{mi} {sk} hallolur mu?', 'hallolur'], ['Herkes bu {tur} adresini soruyor', 'adresini'], ['Arkadaşına tek kelime söyledi', 'tek'],
+  ['Sonuna kadar izle, yüzüne bak', 'sonuna'], ['{u1} derdi bitti', 'bitti'], ['Bunu bilmeyen kalmasın', 'bilmeyen'], ['Telefonu eline aldı ve...', 'telefonu'],
+];
+const G_TUR_ETIKET = { siparis: 'Sipariş', randevu: 'Randevu', rezervasyon: 'Rezervasyon', teklif: 'Teklif', bilgi: 'Bilgi' };
+const G_SONUC_TUR = { siparis: 'Yeni sipariş', randevu: 'Randevu', rezervasyon: 'Rezervasyon', teklif: 'Teklif', bilgi: 'Yeni müşteri' };
+const G_EMOJI = ['🔥', '😮', '✅', '🚀', '👀', '💯', '😂', '👌'];
+
+/** Ayarlardaki virgüllü listeyi temiz diziye çevirir. */
+export const liste = v => String(v || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+
+export function genelSenaryo(ayar = {}) {
+  const marka = (ayar.marka || 'Markan').trim();
+  const tip = G_TUR_ETIKET[ayar.tip] ? ayar.tip : 'siparis';
+  const tur = (ayar.isletmeTuru || 'işletme').trim().toLocaleLowerCase('tr-TR');
+  const urunler = liste(ayar.urunler).map(u => u.toLocaleLowerCase('tr-TR'));
+  if (!urunler.length) urunler.push(tur);
+  const farklar = liste(ayar.farklar);
+  const m = { ad: buyuk(tur), tip, u: urunler };
+
+  let mekan = rnd(MEKANLAR);
+  if (mekan === 'balik' && sans(0.3)) mekan = rnd(MEKANLAR);
+  let zaman = rnd(ZAMANLAR);
+  if (mekan === 'balik' && zaman === 'gece') zaman = 'aksam';
+  // A: markayı bilen (memnun müşteri), B: derdi olan arkadaşı. Tabeladaki ad: marka (ürün yerleştirme)
+  const A = kisiYap(rnd([...B_MESLEK, ...MESLEK.map(x => x.ad)]));
+  A.isletme_adi = marka;
+  let bMeslek = rnd(B_MESLEK);
+  while (bMeslek === A.meslek) bMeslek = rnd(B_MESLEK);
+  const B = kisiYap(bMeslek);
+  while (B.isim === A.isim) B.isim = rnd(B.cinsiyet === 'kadin' ? KADIN : ERKEK);
+  B.isletme_adi = `${B.isim} ${B.meslek}`;
+
+  const u1 = rnd(urunler);
+  const ortak = { marka, tur, u1, gun: () => rnd(GUN).toLocaleLowerCase('tr-TR') };
+  const A_ = l => sec(l, { ...ortak, h: () => hitap(A, B) });
+  const B_ = l => sec(l, { ...ortak, h: () => hitap(B, A) });
+
+  const giris = [{ kim: 'B', metin: B_(G_DERT[tip]) }, { kim: 'A', metin: A_(G_ONERI) }];
+  if (sans(0.6)) giris.push({ kim: 'B', metin: B_(G_SUPHE) });
+  const zil_tepki = { kim: 'A', metin: A_(G_ARA) };
+  const { cagri, sonuc } = cagriKur({ ...m, ilk: u1 }, marka);
+  sonuc.tur = G_SONUC_TUR[tip];
+  const saskinlik = { kim: 'B', metin: B_(G_SASKIN) };
+  const anlatim = [];
+  const fk = [...farklar].sort(() => Math.random() - 0.5);
+  if (fk[0]) anlatim.push({ kim: 'A', metin: A_(G_ANLAT.map(x => x.replace('{fark}', fk[0].toLocaleLowerCase('tr-TR')))) });
+  if (fk[1] && sans(0.7)) anlatim.push({ kim: 'A', metin: A_(G_ANLAT.map(x => x.replace('{fark}', fk[1].toLocaleLowerCase('tr-TR')))) });
+  if (anlatim.length < 2) anlatim.push({ kim: 'A', metin: A_(G_ANLAT_YEDEK) });
+  const kapanis = { kim: 'B', metin: B_(G_KAPANIS) };
+
+  const kv = { sk: SONUC_KELIME[tip], mi: MEKAN_IFADE[mekan], u1, tur };
+  let ks = rnd(G_KANCA), kanca = doldur(ks[0], kv);
+  for (let i = 0; i < 8 && hafizaSet.has('K:' + kanca); i++) { ks = rnd(G_KANCA); kanca = doldur(ks[0], kv); }
+  hatirla('K:' + kanca);
+  const vurgu = doldur(ks[1], kv).toLocaleLowerCase('tr-TR');
+  const baslik = `${kanca} ${rnd(G_EMOJI)}${rnd(G_EMOJI)}`;
+  const urunSatir = (ayar.urun || '').trim();
+  const aciklama = `${kanca}${/[.!?…]$/.test(kanca) ? '' : '!'} ${urunSatir || `${buyuk(u1)} için ${marka}.`}${ayar.slogan ? `\n${ayar.slogan}` : ''}${ayar.iletisim ? `\n📍 ${ayar.iletisim}` : ''}\n\n${ayar.hashtagler || '#reels #keşfet'}`;
+
+  hafizaKaydet();
+  return genellestir({
+    baslik, aciklama, kanca, kanca_vurgu: vurgu, mekan, zaman, A, B, giris, zil_tepki, cagri, sonuc, saskinlik, anlatim, kapanis,
+    istatistik: {},
+  }, ayar);
+}
+
+/**
+ * Genel skeç için ekrandaki telefon yazılarını kullanıcının işletmesine göre kurar:
+ * A'nın telefonunda markanın sayfası (öne çıkanlar + ürünler; uydurma sayı/yorum yok), arama ekranı.
+ * Gemini'nin ya da elle yazılan senaryolara da uygulanır. "asistan" tarzında dokunmaz.
+ */
+export function genellestir(s, ayar = {}) {
+  if (ayar.skecTuru === 'asistan' || !s) return s;
+  const marka = (ayar.marka || 'Markan').trim();
+  const tip = G_TUR_ETIKET[ayar.tip] ? ayar.tip : 'siparis';
+  const tur = (ayar.isletmeTuru || 'işletme').trim().toLocaleLowerCase('tr-TR');
+  const urunler = liste(ayar.urunler);
+  const farklar = liste(ayar.farklar);
+  if (s.A) s.A.isletme_adi = marka;
+  const etiket = G_TUR_ETIKET[tip];
+  const kutular = [...farklar, ...['Hızlı', 'Güvenilir', 'Ulaşması kolay'].filter(x => !farklar.includes(x))].slice(0, 3)
+    .map((f, i) => [f, ['✓', '★', '♥'][i], '', i === 2 ? 'vurgu' : i === 1 ? '#22e39a' : '#fff']);
+  s.panel = { baslik: marka, alt: `${buyuk(tur)} · Öne çıkanlar`, canli: false, kutular, grafik: null, liste: tip === 'siparis' ? 'Menü' : 'Hizmetler' };
+  if (urunler.length) s.panel_kartlari = urunler.slice(0, 4).map((u, i) => ({ tur: etiket, baslik: buyuk(u), detay: farklar[i % Math.max(1, farklar.length)] || '' }));
+  else s.panel_kartlari = (s.panel_kartlari || []).slice(0, 4).map(k => ({ ...k, tur: etiket }));
+  if (s.sonuc && !s.sonuc.tur) s.sonuc.tur = G_SONUC_TUR[tip];
+  s.cagriEtiket = { ust: 'Arama', ad: marka, rozet: 'Bağlandı · hoparlörde' };
+  return s;
+}
+
+/** Ayarlardaki "müşteri nasıl alır" seçeneğinin açıklaması (Gemini komutları için). */
+export const TIP_ACIKLAMA = { siparis: 'sipariş verir (ürün satın alır, eve/adrese gönderilir)', randevu: 'randevu alır', rezervasyon: 'rezervasyon yaptırır (masa, oda, salon vb.)', teklif: 'fiyat teklifi ister, usta/ekip adrese gelir', bilgi: 'bilgi alır ve satın alır / kayıt olur' };
+export const SONUC_TURU = G_SONUC_TUR;

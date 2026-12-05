@@ -185,6 +185,15 @@ details.yardim code { color: var(--red2); }
 .otoDurum { font-size: 13px; color: var(--muted); line-height: 1.55; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; margin: 12px 0 4px; }
 .otoDurum b { color: #fff; }
 .otoEt { color: var(--muted); } .otoEt.ok { color: var(--green); } .otoEt.hata { color: var(--red2); }
+/* ---------- kurulum */
+#kurulum { position: fixed; inset: 0; z-index: 900; background: rgba(8,6,9,.97); display: none; overflow-y: auto; padding: 22px 18px 120px; }
+#kurulum.goster { display: block; }
+#kurulum h2 { margin: 6px 0 4px; }
+#kurulum .ust { display: flex; justify-content: space-between; align-items: center; }
+#kurulum .ust button { background: none; border: 0; color: var(--muted); font-size: 26px; }
+#kurulum p.not { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin: 0 0 14px; }
+#kurulum label.onay { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: var(--muted); margin: 10px 0 18px; line-height: 1.4; }
+#kurulum .zorunlu::after { content: ' *'; color: var(--red); }
 .oynatici video { max-height: 78vh; max-width: 100%; border-radius: 18px; box-shadow: 0 0 40px var(--redglow); border: 1px solid var(--red); }
 </style>
 </head>
@@ -249,14 +258,22 @@ details.yardim code { color: var(--red2); }
       <div class="alan"><label>Gemini API anahtarı</label>
         <div class="anahtar"><input id="apiKey" type="password" placeholder="AIza..." autocomplete="off"><button id="goster">Göster</button></div></div>
       <a class="anahtarAl" href="#" id="anahtarAl">→ Ücretsiz API anahtarı al (Google AI Studio)</a>
-      <div class="alan"><label>Marka adı</label><input id="marka"></div>
-      <div class="alan"><label>Ürün açıklaması (Gemini bunu anlatır)</label><textarea id="urun"></textarea></div>
+      <h2 style="margin-top:22px">İşletmen <span>🏪</span></h2>
+      <button class="btn tam" id="kurulumAcBtn" style="margin-bottom:12px">✏️ Kurulum ekranıyla düzenle</button>
+      <div class="alan"><label>İşletme / marka adı</label><input id="marka"></div>
+      <div class="alan"><label>Ne iş yapıyorsun?</label><input id="isletmeTuru" placeholder="ör. pastane, kuaför, diş kliniği"></div>
+      <div class="alan"><label>Ne sunuyorsun? (kısa açıklama)</label><textarea id="urun"></textarea></div>
+      <div class="alan"><label>Ürünler / hizmetler (virgülle)</label><input id="urunler" placeholder="ör. doğum günü pastası, profiterol"></div>
+      <div class="alan"><label>Müşteri senden nasıl alır?</label><select id="tip"><option value="siparis">Sipariş verir (ürün, yemek, eve teslim)</option><option value="randevu">Randevu alır (kuaför, klinik, usta)</option><option value="rezervasyon">Rezervasyon yaptırır (restoran, otel, salon)</option><option value="teklif">Fiyat teklifi ister (tamir, tadilat, nakliye)</option><option value="bilgi">Bilgi alıp satın alır / kayıt olur (kurs, yazılım, danışmanlık)</option></select></div>
+      <div class="alan"><label>Öne çıkan özellikler (virgülle)</label><input id="farklar" placeholder="ör. Aynı gün teslimat, Ev yapımı"></div>
       <div class="alan"><label>Slogan</label><input id="slogan"></div>
       <div class="satir">
         <div class="alan"><label>Buton yazısı</label><input id="cta"></div>
         <div class="alan"><label>Site / Instagram</label><input id="iletisim" placeholder="@hesabin"></div>
       </div>
-      <div class="alan"><label>Sektörler (virgülle)</label><input id="sektorler"></div>
+      <div class="alan"><label>Hedef kitle (virgülle)</label><input id="sektorler" placeholder="ör. aileler, öğrenciler, ofisler"></div>
+      <div class="alan"><label>Hashtagler</label><input id="hashtagler" placeholder="#pastane #ankara #reels"></div>
+      <div class="alan"><label>Skeç tarzı</label><select id="skecTuru"><option value="genel">Genel: arkadaşına önerir, arayıp hemen halleder</option><option value="asistan">Yapay zeka asistanı: telefonu yapay zeka açar (asistan satanlar için)</option></select></div>
       <div class="alan"><label>Ek talimat (isteğe bağlı)</label><input id="ekTalimat" placeholder="ör. daha komik olsun, Urfa ağzı kullan"></div>
       <div class="satir">
         <div class="alan"><label>Video renkleri</label><select id="palet"><option value="kirmizi">Neon kırmızı</option><option value="mor">Mor · mavi</option><option value="yesil">Yeşil · mavi</option></select></div>
@@ -325,6 +342,26 @@ details.yardim code { color: var(--red2); }
 <div class="toast" id="toast"></div>
 <div class="oynatici" id="oynatici"><video id="video" controls playsinline></video><button class="btn kirmizi" id="kapatOyn">Kapat</button></div>
 <script type="module" src="js/app.js"></script>
+<div id="kurulum">
+  <div class="ust"><h2>Hoş geldin 👋</h2><button id="kurulumKapat" aria-label="Kapat">✕</button></div>
+  <p class="not">Videolar senin işine göre yazılsın diye işletmeni tanıt. Bunları sonra <b>Ayarlar</b>'dan değiştirebilirsin.</p>
+  <button class="btn tam" id="kurulumOrnek" style="margin-bottom:14px">🎲 Örnekle doldur (denemek için)</button>
+  <div class="alan"><label class="zorunlu">İşletme / marka adı</label><input id="k-marka" placeholder="ör. Tatlı Köşe Pastanesi"></div>
+  <div class="alan"><label class="zorunlu">Ne iş yapıyorsun?</label><input id="k-isletmeTuru" placeholder="ör. pastane, kuaför, diş kliniği, yazılım kursu"></div>
+  <div class="alan"><label class="zorunlu">Ürünler / hizmetler (virgülle)</label><input id="k-urunler" placeholder="ör. doğum günü pastası, profiterol, cheesecake"></div>
+  <div class="alan"><label>Müşteri senden nasıl alır?</label><select id="k-tip"><option value="siparis">Sipariş verir (ürün, yemek, eve teslim)</option><option value="randevu">Randevu alır (kuaför, klinik, usta)</option><option value="rezervasyon">Rezervasyon yaptırır (restoran, otel, salon)</option><option value="teklif">Fiyat teklifi ister (tamir, tadilat, nakliye)</option><option value="bilgi">Bilgi alıp satın alır / kayıt olur (kurs, yazılım, danışmanlık)</option></select></div>
+  <div class="alan"><label>Öne çıkan özellikler (virgülle)</label><input id="k-farklar" placeholder="ör. Aynı gün teslimat, Ev yapımı, Kapıda ödeme"></div>
+  <div class="alan"><label>Kısa açıklama</label><textarea id="k-urun" placeholder="ör. Ev yapımı yaş pasta ve tatlılar, aynı gün eve teslim."></textarea></div>
+  <div class="alan"><label>Slogan</label><input id="k-slogan" placeholder="ör. Her kutlamanın tatlı hali."></div>
+  <div class="satir">
+    <div class="alan"><label>Buton yazısı</label><input id="k-cta" placeholder="Hemen sipariş verin"></div>
+    <div class="alan"><label>Site / Instagram / telefon</label><input id="k-iletisim" placeholder="@hesabin"></div>
+  </div>
+  <div class="alan"><label>Hedef kitle (virgülle)</label><input id="k-sektorler" placeholder="ör. aileler, ofisler"></div>
+  <label class="onay"><input type="checkbox" id="k-asistan"> Yapay zeka telefon asistanı satıyorum (videolarda telefonu yapay zeka açsın)</label>
+  <p class="not">💡 Daha yaratıcı senaryolar ve doğal ses için Ayarlar'a ücretsiz bir Gemini API anahtarı ekleyebilirsin. Eklemesen de video internetsiz üretilir.</p>
+  <button class="btn kirmizi tam" id="kurulumBitir">Başla →</button>
+</div>
 <div id="gece"><b>🌙 Gece üretimi</b><div>Ekran kapalıyken Android üretimi durdurduğu için ekran karartılarak açık tutuluyor.<br>Video bitince ekran kendisi kilitlenir.</div><div id="geceYuzde"></div><div style="margin-top:14px">Kullanmak için dokun</div></div>
 </body>
 </html>

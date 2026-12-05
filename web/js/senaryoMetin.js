@@ -87,7 +87,7 @@ export function metniCoz(metin) {
 
   // akışı bölümlere ayır
   const ilkCagri = akis.findIndex(e => e.tip === 'cagri');
-  if (ilkCagri < 0) hatalar.push('En az bir "AI:" satırı lazım (telefondaki yapay zekanın konuşması).');
+  if (ilkCagri < 0) hatalar.push('En az bir "AI:" satırı lazım (telefonda işletmenin konuşması).');
   let sonCagri = -1; akis.forEach((e, i) => { if (e.tip === 'cagri') sonCagri = i; });
   const zilI = akis.findIndex(e => e.tip === 'zil');
   const once = akis.slice(0, ilkCagri < 0 ? akis.length : ilkCagri);
@@ -119,7 +119,7 @@ export function metniCoz(metin) {
   s.saskinlik.kim = 'B';
   if (anlat.length >= 2) { s.kapanis = { kim: anlat[anlat.length - 1].kim, metin: anlat[anlat.length - 1].metin }; anlat = anlat.slice(0, -1); }
   else s.kapanis = { kim: 'B', metin: 'Bana da lazım bu!' };
-  s.anlatim = anlat.length ? anlat.map(r => ({ kim: r.kim, metin: r.metin })) : [{ kim: 'A', metin: 'Yapay zeka asistanım, telefonlara o bakıyor.' }];
+  s.anlatim = anlat.length ? anlat.map(r => ({ kim: r.kim, metin: r.metin })) : [{ kim: 'A', metin: 'Ben çok memnunum, sen de dene gör.' }];
 
   if (!s.sonuc) {
     const sonAi = [...s.cagri].reverse().find(c => c.kim === 'ai');

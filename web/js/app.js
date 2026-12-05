@@ -1,6 +1,6 @@
 import { senaryoUret, seslendir, modelTemizle, METIN_MODELLERI } from './gemini.js';
 import { HAZIR } from './yerel.js';
-import { rastgeleSenaryo } from './uretec.js';
+import { rastgeleSenaryo, genellestir } from './uretec.js';
 import { metniCoz, metneCevir, BOS_SABLON } from './senaryoMetin.js';
 import { telefonSesiVar, telefonlaSeslendir } from './sesTelefon.js';
 import { uyu, bosluk } from './zaman.js';
@@ -14,11 +14,11 @@ import { sinemaSesi } from './sinemaSes.js';
 const $ = s => document.querySelector(s);
 const A = window.Android || null;
 const VARSAYILAN = {
-  apiKey: '', marka: 'Dinlio AI', sinemaIstem: '',
-  urun: 'İşletmelerin telefonlarını 7/24 açan, Türkçe konuşan yapay zeka asistanı. Sipariş, randevu ve rezervasyon alır, soruları yanıtlar; her görüşme anında işletme sahibinin paneline düşer. Hiçbir arama kaçmaz.',
-  slogan: 'Artık siz dinlemeyin, biz dinleyelim.', cta: 'Hemen talep gönderin', iletisim: '',
-  sektorler: 'Restoran, Kebapçı, Diş kliniği, Kuaför, Otel, Veteriner, Oto servis, Pastane',
-  hashtagler: '#yapayzeka #esnaf #işletme #girişimci #reels #keşfet',
+  apiKey: '', marka: '', sinemaIstem: '',
+  // işletme bilgileri (ilk açılıştaki kurulumda sorulur)
+  isletmeTuru: '', urun: '', urunler: '', tip: 'siparis', farklar: '',
+  slogan: '', cta: 'Hemen arayın', iletisim: '', sektorler: '', hashtagler: '',
+  skecTuru: 'genel', // 'asistan': yapay zeka telefon asistanı satanlar için (telefonu yapay zeka açar)
   ekTalimat: '', palet: 'kirmizi', aiSes: 'Zephyr', sesMotoru: 'telefon', muzik: true,
   metinModeli: 'gemini-3.5-flash-lite', sesModeli: 'gemini-2.5-flash-preview-tts', adet: 3, kaynak: 'otomatik', dongu: true,
   isiKoruma: true, isiSinir: '41', isiEkranKapat: true,
@@ -30,13 +30,15 @@ if (ayar.seslendirme === false && !oku('nvb_ayar', {}).sesMotoru) ayar.sesMotoru
 if (!ayar.v3) { ayar.kaynak = 'otomatik'; ayar.v3 = true; yaz('nvb_ayar', ayar); }
 ayar.metinModeli = modelTemizle(ayar.metinModeli); if (!METIN_MODELLERI.includes(ayar.metinModeli)) ayar.metinModeli = 'gemini-3.5-flash-lite';
 if (ayar.marka === 'Yankı AI') { ayar.marka = 'Dinlio AI'; yaz('nvb_ayar', ayar); }
+// önceki sürümden gelen (telefon asistanı satan) kullanıcı: eski video tarzı korunsun, kurulum sorulmasın
+{ const k = oku('nvb_ayar', {}); if (k.marka && !k.skecTuru) { ayar.skecTuru = /dinlio|yankı|asistan/i.test(k.marka + ' ' + (k.urun || '')) ? 'asistan' : 'genel'; ayar.kurulum = true; yaz('nvb_ayar', ayar); } }
 let videolar = oku('nvb_videolar', []);
 let kuyruk = oku('nvb_kuyruk', null);
 const oturumBlob = new Map();
 let calisiyor = false, iptalIstek = false, otoModu = false;
 
 // ilk açılışta hazır örnekler kuyrukta olsun
-if (!kuyruk) { kuyruk = []; HAZIR.forEach(m => kuyrugaEkle(m, false)); kaydetKuyruk(); }
+if (!kuyruk) { kuyruk = []; if (ayar.skecTuru === 'asistan') HAZIR.forEach(m => kuyrugaEkle(m, false)); kaydetKuyruk(); }
 
 function kuyrugaEkle(metin, kaydet = true) {
   const no = (oku('nvb_sayac', 0) || 0) + 1; yaz('nvb_sayac', no);
@@ -93,7 +95,7 @@ function kaynakCiz() {
     : (ayar.apiKey ? 'Gemini her video için yeni senaryo yazacak.' : 'Gemini için Ayarlar\'a API anahtarı ekle.');
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ALANLAR = ['apiKey', 'marka', 'urun', 'slogan', 'cta', 'iletisim', 'sektorler', 'ekTalimat', 'palet', 'aiSes', 'sesMotoru', 'metinModeli', 'sesModeli', 'isiSinir'];
+const ALANLAR = ['apiKey', 'marka', 'isletmeTuru', 'urun', 'urunler', 'tip', 'farklar', 'slogan', 'cta', 'iletisim', 'sektorler', 'hashtagler', 'skecTuru', 'ekTalimat', 'palet', 'aiSes', 'sesMotoru', 'metinModeli', 'sesModeli', 'isiSinir'];
 function ayarDoldur() {
   ALANLAR.forEach(k => { const e = $('#' + k); if (e) e.value = ayar[k] ?? ''; });
   for (const k of ['muzik', 'dongu', 'isiKoruma', 'isiEkranKapat']) {
@@ -346,6 +348,7 @@ async function birVideo(i) {
     else if (ayar.kaynak === 'gemini') s = rastgeleSenaryo(ayar);
     else { toast('Sırada senaryo kalmadı.'); return false; }
   }
+  s = genellestir(s, ayar);
   if (!s.aciklama) s.aciklama = `${s.baslik}\n${ayar.marka}: ${ayar.urun}`;
   if (ayar.hashtagler && !s.aciklama.includes('#')) s.aciklama += `\n\n${ayar.hashtagler}`;
   $('#baslikMini').textContent = (kayit ? `#${kuyruk.indexOf(kayit) + 1} · ` : '') + s.baslik;
@@ -616,6 +619,39 @@ async function otoUretCalistir() {
 }
 window.otoUret = () => { otoUretCalistir(); return true; };
 
+// ------------------------------------------------------------ KURULUM (ilk açılış)
+const ORNEK = { marka: 'Tatlı Köşe Pastanesi', isletmeTuru: 'pastane', urun: 'Ev yapımı yaş pasta ve tatlılar, aynı gün eve teslim.',
+  urunler: 'doğum günü pastası, profiterol, cheesecake, su böreği', tip: 'siparis', farklar: 'Aynı gün teslimat, Tamamen ev yapımı, Kapıda ödeme',
+  slogan: 'Her kutlamanın tatlı hali.', cta: 'Hemen sipariş verin', iletisim: '@tatlikose', sektorler: 'Aileler, doğum günleri, ofisler' };
+const KURULUM_ALAN = ['marka', 'isletmeTuru', 'urun', 'urunler', 'tip', 'farklar', 'slogan', 'cta', 'iletisim', 'sektorler'];
+function etiketTemiz(s) { return '#' + s.toLocaleLowerCase('tr-TR').replace(/[^\p{L}\p{N}]/gu, ''); }
+function hashtagOner(a) {
+  const t = [a.isletmeTuru, ...(a.sektorler || '').split(',').slice(0, 2)].map(x => (x || '').trim()).filter(Boolean).map(etiketTemiz);
+  return [...new Set([...t, etiketTemiz(a.marka || ''), '#reels', '#keşfet'])].filter(x => x.length > 2).join(' ');
+}
+function kurulumAc() {
+  KURULUM_ALAN.forEach(k => { const e = $('#k-' + k); if (e) e.value = ayar[k] || (k === 'tip' ? 'siparis' : ''); });
+  $('#k-asistan').checked = ayar.skecTuru === 'asistan';
+  $('#kurulum').classList.add('goster');
+}
+$('#kurulumOrnek').onclick = () => KURULUM_ALAN.forEach(k => { const e = $('#k-' + k); if (e) e.value = ORNEK[k] || ''; });
+$('#kurulumBitir').onclick = () => {
+  const y = {};
+  KURULUM_ALAN.forEach(k => { const e = $('#k-' + k); if (e) y[k] = e.value.trim(); });
+  if (!y.marka) return toast('İşletmenin / markanın adını yaz.');
+  if (!y.isletmeTuru) return toast('Ne iş yaptığını yaz (ör. pastane, kuaför, diş kliniği).');
+  if (!y.urunler) return toast('En az bir ürün ya da hizmet yaz.');
+  Object.assign(ayar, y, { skecTuru: $('#k-asistan').checked ? 'asistan' : 'genel', kurulum: true });
+  if (!ayar.hashtagler) ayar.hashtagler = hashtagOner(ayar);
+  yaz('nvb_ayar', ayar);
+  $('#kurulum').classList.remove('goster');
+  ayarDoldur(); apiDurum();
+  toast(`✓ Hazır! Videolar ${ayar.marka} için üretilecek.`, 3500);
+};
+$('#kurulumKapat').onclick = () => { if (ayar.marka) $('#kurulum').classList.remove('goster'); else toast('Önce işletme bilgilerini doldur.'); };
+$('#kurulumAcBtn').onclick = () => kurulumAc();
+
 apiDurum(); adetCiz(); ayarDoldur(); ozelGunCiz(); kaynakCiz();
+if (!ayar.kurulum || !ayar.marka) kurulumAc();
 otoYukle(); otoCiz();
 try { if (A?.bekleyenKomut?.() === 'uret') uyu(800).then(() => window.otoUret()); } catch { }
