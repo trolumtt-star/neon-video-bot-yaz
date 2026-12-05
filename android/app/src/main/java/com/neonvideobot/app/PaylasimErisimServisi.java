@@ -8,30 +8,41 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.net.TrafficStats;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Instagram'daki paylaşım adımlarını kullanıcı yerine yapan erişilebilirlik servisi.
- * Sadece Neon Video Bot bir paylaşım görevi başlattığında (zamanlanmış saatte) iş yapar;
- * diğer zamanlarda hiçbir şeye dokunmaz.
+ * Zamanlanmış Instagram paylaşımını baştan sona yapan erişilebilirlik servisi.
+ * Sadece Neon Video Bot bir paylaşım görevi başlattığında iş yapar; diğer zamanlarda hiçbir şeye dokunmaz.
  *
- * Akış: video Instagram'da açılır → "İleri/Next" → açıklama alanına yazı → "Paylaş/Share".
+ * Akış (ayrı bir iş parçacığında, sırayla):
+ *  1) İnternet yoksa: internet panelinden / hızlı ayarlardan Wi-Fi veya mobil veriyi aç
+ *  2) Instagram'ı videoyla aç → "İleri" → açıklama → "Paylaş" (bu adımlar olaylarla yürür: adimAt)
+ *  3) Yükleme bitene kadar bekle (yükleme yazısı + telefonun gönderdiği veri miktarı)
+ *  4) Ana ekrana dön, sadece BİZİM açtığımız interneti kapat, ekran kapalıyken başladıysa ekranı kilitle
  */
 public class PaylasimErisimServisi extends AccessibilityService {
     static volatile PaylasimErisimServisi ornek;
     private static volatile Gorev gorev;
 
-    private static final long GOREV_SURESI = 4 * 60 * 1000L;   // 4 dk içinde bitmezse vazgeç
-    private static final long YUKLEME_BEKLE = 20 * 1000L;      // paylaştıktan sonra yükleme için ekran açık kalsın
+    private static final long GOREV_SURESI = 4 * 60 * 1000L;       // Instagram adımları 4 dk içinde bitmezse vazgeç
+    private static final long YUKLEME_EN_FAZLA = 15 * 60 * 1000L;  // yükleme için en fazla bu kadar bekle
 
     private static final String[] ILERI = {"İleri", "Next", "Sonraki", "Devam", "Continue"};
     private static final String[] PAYLAS = {"Paylaş", "Share", "Şimdi paylaş", "Share now"};
@@ -39,15 +50,29 @@ public class PaylasimErisimServisi extends AccessibilityService {
     private static final String[] TAMAM = {"Tamam", "OK", "Şimdi değil", "Not now", "Anladım", "Got it",
             "Atla", "Skip", "İzin ver", "Allow"};
     private static final String[] ACIKLAMA_IPUCU = {"açıklama", "caption", "altyazı"};
+    private static final String[] YUKLENIYOR = {"paylaşılıyor", "yükleniyor", "gönderiliyor", "tamamlanıyor",
+            "işleniyor", "hazırlanıyor", "posting", "uploading", "sharing", "finishing", "processing"};
+
+    // internet anahtarları (normalize edilmiş: küçük harf, i noktasız, tire düz)
+    private static final String[] WIFI_AD = {"wi-fi", "wifi", "wlan", "kablosuz"};
+    private static final String[] WIFI_ID = {"wifi_toggle", "wifi_switch", "wifi_tile"};
+    private static final String[] MOBIL_AD = {"mobil veri", "mobile data", "hucresel veri", "hücresel veri", "cellular data", "mobil data"};
+    private static final String[] MOBIL_ID = {"mobile_toggle", "mobile_data", "data_switch", "cell_toggle"};
+    private static final String[] INTERNET_KUTU = {"internet"};
+    private static final String[] KAPAT_ONAY = {"Kapat", "Turn off", "Tamam", "OK", "Devre dışı bırak", "Disable"};
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable adimR = this::adimAt;
-    private final Runnable zamanAsimiR = () -> { if (gorev != null) bitir(false, "Instagram adımları zaman aşımına uğradı"); };
+    private final Runnable zamanAsimiR = () -> instagramBitti(false, "Instagram adımları zaman aşımına uğradı");
 
     static final class Gorev {
         final String uri, aciklama;
         final boolean ekranKapaliydi;
-        final long baslangic = System.currentTimeMillis();
+        final List<String> acilanlar = new ArrayList<>(); // sadece bizim açtığımız bağlantılar
+        final CountDownLatch instagramBitti = new CountDownLatch(1);
+        volatile boolean instagramAsamasi;
+        volatile int instagramSonuc;   // 0 sürüyor, 1 paylaşıldı, -1 hata
+        volatile String hata;
         boolean aciklamaYazildi;
         int ileriSayisi, paylasSayisi, tamamSayisi;
         long sonTik, ilkPaylas, aciklamaKayboldu;
@@ -60,20 +85,22 @@ public class PaylasimErisimServisi extends AccessibilityService {
         }
     }
 
+    private static final class Durdur extends Exception {
+        Durdur(String m) { super(m); }
+    }
+
     // ------------------------------------------------------------------ dışarıdan çağrılanlar
     static boolean gorevVar() { return gorev != null; }
 
-    static void gorevBaslat(Context c, String uri, String aciklama, boolean ekranKapaliydi) {
-        gorev = new Gorev(uri, aciklama, ekranKapaliydi);
+    /** Paylaşımı başlatır; servis bağlı değilse false. */
+    static boolean gorevBaslat(Context c, String uri, String aciklama, boolean ekranKapaliydi) {
         PaylasimErisimServisi s = ornek;
-        if (s != null) {
-            s.h.removeCallbacks(s.zamanAsimiR);
-            s.h.postDelayed(s.zamanAsimiR, GOREV_SURESI);
-            s.h.postDelayed(s.adimR, 2500);
-        }
+        if (s == null || gorev != null) return false;
+        Gorev g = new Gorev(uri, aciklama, ekranKapaliydi);
+        gorev = g;
+        new Thread(() -> s.akis(g), "NeonPaylasim").start();
+        return true;
     }
-
-    static void gorevIptal() { gorev = null; }
 
     /** Arka plandan ekran açmak için: erişilebilirlik servisi bağlıyken sistem buna izin verir. */
     static void etkinlikBaslat(Context c, Intent i) {
@@ -108,7 +135,8 @@ public class PaylasimErisimServisi extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (gorev == null || e == null) return;
+        Gorev g = gorev;
+        if (g == null || !g.instagramAsamasi || e == null) return;
         CharSequence p = e.getPackageName();
         if (p == null || !OtoPaylasim.IG.contentEquals(p)) return;
         // olaylar sık gelir: ekran yatışsın diye kısa bekleyip tek adım at
@@ -116,10 +144,302 @@ public class PaylasimErisimServisi extends AccessibilityService {
         h.postDelayed(adimR, 700);
     }
 
-    // ------------------------------------------------------------------ ana mantık
+    // ------------------------------------------------------------------ baştan sona akış (arka iş parçacığı)
+    private void akis(Gorev g) {
+        boolean paylasildi = false, yuklemeBitti = true;
+        String hata = null;
+        try {
+            // 1) internet
+            if (!OtoPaylasim.internetVar(this)) {
+                JSONObject a = OtoPaylasim.ayar(this);
+                if (!a.optBoolean("internetAc", true)) throw new Durdur("İnternet yok (otomatik açma kapalı)");
+                if (!internetiAc(g, a.optString("internetTur", "mobil"))) throw new Durdur("İnternet açılamadı");
+            }
+            // 2) Instagram
+            g.instagramAsamasi = true;
+            startActivity(OtoPaylasim.instagramNiyeti(this, g.uri, g.aciklama));
+            h.post(() -> {
+                h.removeCallbacks(zamanAsimiR);
+                h.postDelayed(zamanAsimiR, GOREV_SURESI);
+                h.postDelayed(adimR, 2500);
+            });
+            g.instagramBitti.await(GOREV_SURESI + 30_000, TimeUnit.MILLISECONDS);
+            if (g.instagramSonuc != 1) throw new Durdur(g.hata != null ? g.hata : "Instagram adımları tamamlanamadı");
+            paylasildi = true;
+            OtoPaylasim.sonucYaz(this, g.uri, "paylasildi", "");
+            // 3) yükleme
+            yuklemeBitti = yuklemeyiBekle();
+        } catch (Durdur e) {
+            hata = e.getMessage();
+        } catch (Exception e) {
+            hata = "Beklenmeyen hata: " + e.getMessage();
+        } finally {
+            h.post(() -> { h.removeCallbacks(adimR); h.removeCallbacks(zamanAsimiR); });
+            g.instagramAsamasi = false;
+        }
+
+        // 4) toparla
+        performGlobalAction(GLOBAL_ACTION_HOME);
+        uyu(1500);
+        String ek = "";
+        if (!g.acilanlar.isEmpty()) {
+            if (yuklemeBitti) internetiKapat(g);
+            else ek = " (yükleme uzun sürdü, internet açık bırakıldı)";
+        }
+        if (paylasildi) {
+            OtoPaylasim.sonSonuc(this, "✓ Paylaşıldı" + ek);
+            UretimServisi.bitti(this, "Instagram'a paylaşıldı ✓" + ek);
+            OtoPaylasim.uyutmaBirak();
+        } else {
+            OtoPaylasim.sonucYaz(this, g.uri, "hata", hata);
+            OtoPaylasim.hata(this, (hata == null ? "Bilinmeyen hata" : hata) + ek);
+        }
+        if (g.ekranKapaliydi) { uyu(1200); OtoPaylasim.ekraniKilitle(this); }
+        gorev = null;
+    }
+
+    private static void uyu(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException ignored) { }
+    }
+
+    // ------------------------------------------------------------------ yükleme bekleme
+    /** Instagram'ın yükleme yazısı kaybolup telefonun gönderdiği veri durulunca true; süre dolarsa false. */
+    private boolean yuklemeyiBekle() {
+        long bas = System.currentTimeMillis();
+        long son = TrafficStats.getTotalTxBytes();
+        boolean olcum = son != TrafficStats.UNSUPPORTED;
+        int sakin = 0;
+        while (System.currentTimeMillis() - bas < YUKLEME_EN_FAZLA) {
+            uyu(1000);
+            long tx = TrafficStats.getTotalTxBytes();
+            long hiz = olcum ? tx - son : 0; // bayt/sn
+            son = tx;
+            boolean yaziVar = yuklemeYazisiVar();
+            if ((!olcum || hiz < 30_000) && !yaziVar) sakin++; else sakin = 0;
+            long gecen = System.currentTimeMillis() - bas;
+            if (gecen > (olcum ? 12_000 : 30_000) && sakin >= 8) return true;
+        }
+        return false;
+    }
+
+    private boolean yuklemeYazisiVar() {
+        AccessibilityNodeInfo kok = instagramKoku();
+        if (kok == null) return false;
+        for (AccessibilityNodeInfo n : hepsi(kok)) {
+            String t = (yazi(n.getText()) + " " + yazi(n.getContentDescription())).toLowerCase(new Locale("tr"));
+            if (t.isEmpty()) continue;
+            for (String y : YUKLENIYOR) if (t.contains(y)) return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ internet aç / kapat
+    private boolean internetiAc(Gorev g, String tur) {
+        List<String> sira = new ArrayList<>();
+        if ("wifi".equals(tur)) sira.add("wifi");
+        else if ("ikisi".equals(tur)) { sira.add("wifi"); sira.add("mobil"); }
+        else sira.add("mobil");
+        for (int k = 0; k < sira.size(); k++) {
+            String t = sira.get(k);
+            Boolean degisti = anahtar(t, true);
+            if (Boolean.TRUE.equals(degisti)) g.acilanlar.add(t);
+            if (internetBekle("wifi".equals(t) ? 25_000 : 45_000)) return true;
+            // bu yoldan internet gelmedi: biz açtıysak ve başka seçenek varsa kapatıp ona geç
+            if (Boolean.TRUE.equals(degisti) && k < sira.size() - 1) {
+                anahtar(t, false);
+                g.acilanlar.remove(t);
+            }
+        }
+        return OtoPaylasim.internetVar(this);
+    }
+
+    private void internetiKapat(Gorev g) {
+        for (String t : new ArrayList<>(g.acilanlar)) anahtar(t, false);
+        g.acilanlar.clear();
+    }
+
+    private boolean internetBekle(long ms) {
+        long son = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < son) {
+            if (OtoPaylasim.internetVar(this)) return true;
+            uyu(1000);
+        }
+        return false;
+    }
+
+    /**
+     * Wi-Fi ("wifi") ya da mobil veriyi ("mobil") istenen duruma getirir.
+     * TRUE: biz değiştirdik; FALSE: zaten öyleydi; null: anahtar bulunamadı.
+     * Önce Android'in İnternet paneli, olmazsa hızlı ayarlar (bildirim perdesi) denenir.
+     */
+    private Boolean anahtar(String tur, boolean ac) {
+        Boolean r = null;
+        // 1) İnternet paneli (Android 10+)
+        try {
+            startActivity(new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            uyu(1500);
+            r = anahtarAyarla(tur, ac, 7000);
+            if (r != null && !ac) onayla();
+        } catch (Exception ignored) { }
+        performGlobalAction(GLOBAL_ACTION_BACK);
+        uyu(800);
+        if (r != null) return r;
+
+        // 2) Hızlı ayarlar
+        performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);
+        uyu(1500);
+        r = anahtarAyarla(tur, ac, 4000);
+        if (r == null) {
+            // bazı telefonlarda tek bir "İnternet" kutusu var, dokununca Wi-Fi/mobil veri penceresi açılır
+            AccessibilityNodeInfo kutu = sistemDugmesi(INTERNET_KUTU, true);
+            if (kutu != null && tikla(kutu)) {
+                uyu(1500);
+                r = anahtarAyarla(tur, ac, 5000);
+            }
+        }
+        if (r != null && !ac) onayla();
+        if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE);
+        else performGlobalAction(GLOBAL_ACTION_BACK);
+        uyu(800);
+        return r;
+    }
+
+    private Boolean anahtarAyarla(String tur, boolean ac, long ms) {
+        long son = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < son) {
+            AccessibilityNodeInfo sw = anahtarBul(tur);
+            if (sw != null) {
+                Boolean durum = acikMi(sw);
+                if (durum != null && durum == ac) return Boolean.FALSE;
+                tikla(sw);
+                uyu(1500);
+                AccessibilityNodeInfo yeni = anahtarBul(tur);
+                Boolean d2 = yeni == null ? null : acikMi(yeni);
+                if (d2 != null && d2 != ac) { tikla(yeni); uyu(1500); } // ilk dokunuş tutmadıysa bir kez daha
+                return Boolean.TRUE;
+            }
+            uyu(500);
+        }
+        return null;
+    }
+
+    /** "Mobil veri kapatılsın mı?" gibi onay pencereleri. */
+    private void onayla() {
+        uyu(700);
+        AccessibilityNodeInfo d = sistemDugmesi(KAPAT_ONAY, false);
+        if (d != null) { tikla(d); uyu(800); }
+    }
+
+    private static String normal(CharSequence cs) {
+        if (cs == null) return "";
+        return cs.toString().toLowerCase(Locale.ROOT).replace("̇", "").replace('ı', 'i')
+                .replace('‑', '-').replace('‐', '-').replace('‒', '-').replace('–', '-').trim();
+    }
+
+    private static boolean icerir(String metin, String[] anahtarlar) {
+        if (metin.isEmpty()) return false;
+        for (String a : anahtarlar) if (metin.contains(normal(a))) return true;
+        return false;
+    }
+
+    private List<AccessibilityNodeInfo> sistemKokleri() {
+        List<AccessibilityNodeInfo> l = new ArrayList<>();
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r == null || r.getPackageName() == null) continue;
+                String p = r.getPackageName().toString();
+                if (p.contains("systemui") || p.contains("settings")) l.add(r);
+            }
+        } catch (Exception ignored) { }
+        AccessibilityNodeInfo a = getRootInActiveWindow();
+        if (a != null && a.getPackageName() != null) {
+            String p = a.getPackageName().toString();
+            if ((p.contains("systemui") || p.contains("settings")) && !l.contains(a)) l.add(a);
+        }
+        return l;
+    }
+
+    /** Sistem pencerelerinde yazısı tutan düğme. kismi=true ise "içerir", değilse tam eşleşme. */
+    private AccessibilityNodeInfo sistemDugmesi(String[] adlar, boolean kismi) {
+        for (AccessibilityNodeInfo kok : sistemKokleri()) {
+            for (AccessibilityNodeInfo n : hepsi(kok)) {
+                if (!n.isEnabled()) continue;
+                String t = normal(n.getText()), d = normal(n.getContentDescription());
+                for (String a : adlar) {
+                    String na = normal(a);
+                    if (kismi ? (t.equals(na) || d.equals(na) || d.startsWith(na + ",") || t.startsWith(na + " "))
+                              : (t.equals(na) || d.equals(na))) return n;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Wi-Fi / mobil veri anahtarını (switch ya da hızlı ayar kutusu) bulur. */
+    private AccessibilityNodeInfo anahtarBul(String tur) {
+        String[] adlar = "wifi".equals(tur) ? WIFI_AD : MOBIL_AD;
+        String[] idler = "wifi".equals(tur) ? WIFI_ID : MOBIL_ID;
+        for (AccessibilityNodeInfo kok : sistemKokleri()) {
+            List<AccessibilityNodeInfo> tum = hepsi(kok);
+            // önce kimlikten
+            for (AccessibilityNodeInfo n : tum) {
+                String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName().toLowerCase(Locale.ROOT);
+                if (!id.isEmpty() && icerir(id, idler) && (n.isCheckable() || acikMi(n) != null)) return n;
+            }
+            // sonra yazıdan: etiketin satırındaki anahtar
+            for (AccessibilityNodeInfo n : tum) {
+                String t = normal(n.getText()) + " " + normal(n.getContentDescription());
+                if (!icerir(t.trim(), adlar)) continue;
+                if (n.isCheckable() || (n.isClickable() && acikMi(n) != null)) return n; // hızlı ayar kutusu
+                AccessibilityNodeInfo sw = satirdakiAnahtar(n);
+                if (sw != null) return sw;
+            }
+        }
+        return null;
+    }
+
+    /** Etiketten yukarı çıkıp aynı satırdaki (dikeyde en yakın) işaretlenebilir öğeyi bulur. */
+    private static AccessibilityNodeInfo satirdakiAnahtar(AccessibilityNodeInfo etiket) {
+        Rect er = new Rect();
+        etiket.getBoundsInScreen(er);
+        AccessibilityNodeInfo ata = etiket.getParent();
+        for (int seviye = 0; seviye < 4 && ata != null; seviye++) {
+            AccessibilityNodeInfo enIyi = null;
+            int enAz = Integer.MAX_VALUE;
+            for (AccessibilityNodeInfo n : hepsi(ata)) {
+                if (!n.isCheckable()) continue;
+                Rect r = new Rect();
+                n.getBoundsInScreen(r);
+                int fark = Math.abs(r.centerY() - er.centerY());
+                if (fark < enAz) { enAz = fark; enIyi = n; }
+            }
+            if (enIyi != null && enAz < Math.max(160, er.height() * 2)) return enIyi;
+            ata = ata.getParent();
+        }
+        return null;
+    }
+
+    /** Anahtar açık mı? Bilinmiyorsa null. */
+    private static Boolean acikMi(AccessibilityNodeInfo n) {
+        if (n.isCheckable()) return n.isChecked();
+        String s = "";
+        if (Build.VERSION.SDK_INT >= 30) s = normal(n.getStateDescription());
+        if (s.isEmpty()) {
+            String d = normal(n.getContentDescription());
+            int v = d.lastIndexOf(',');
+            s = v >= 0 ? d.substring(v + 1).trim() : "";
+        }
+        if (s.isEmpty()) return null;
+        if (s.startsWith("kapal") || s.equals("off") || s.contains("devre dis") || s.contains("disabled")) return Boolean.FALSE;
+        if (s.startsWith("acik") || s.startsWith("açik") || s.equals("on") || s.contains("bagli") || s.contains("bağli") || s.contains("connected") || s.contains("etkin")) return Boolean.TRUE;
+        return null;
+    }
+
+    // ------------------------------------------------------------------ Instagram adımları (ana iş parçacığı)
     private void adimAt() {
         Gorev g = gorev;
-        if (g == null) return;
+        if (g == null || !g.instagramAsamasi || g.instagramSonuc != 0) return;
         long simdi = System.currentTimeMillis();
         AccessibilityNodeInfo kok = instagramKoku();
         if (kok == null) { tekrar(1500); return; }
@@ -130,7 +450,7 @@ public class PaylasimErisimServisi extends AccessibilityService {
         if (g.ilkPaylas > 0) {
             if (aciklamaAlani == null) {
                 if (g.aciklamaKayboldu == 0) g.aciklamaKayboldu = simdi;
-                if (simdi - g.aciklamaKayboldu > 3000) { bitir(true, null); return; }
+                if (simdi - g.aciklamaKayboldu > 3000) { instagramBitti(true, null); return; }
             } else {
                 g.aciklamaKayboldu = 0;
                 // hâlâ paylaşım ekranındayız: belki onay penceresi çıktı ya da tık işlemedi
@@ -139,7 +459,7 @@ public class PaylasimErisimServisi extends AccessibilityService {
                     AccessibilityNodeInfo pb = dugmeBul(kok, PAYLAS, "share_button", "share_footer");
                     if (pb != null && tikla(pb)) { g.paylasSayisi++; g.sonTik = simdi; }
                 } else if (g.paylasSayisi >= 3 && simdi - g.sonTik > 15000) {
-                    bitir(false, "Paylaş düğmesi çalışmadı");
+                    instagramBitti(false, "Paylaş düğmesi çalışmadı");
                     return;
                 }
             }
@@ -191,29 +511,19 @@ public class PaylasimErisimServisi extends AccessibilityService {
 
     private void tekrar(long ms) {
         h.removeCallbacks(adimR);
-        if (gorev != null) h.postDelayed(adimR, ms);
+        Gorev g = gorev;
+        if (g != null && g.instagramAsamasi && g.instagramSonuc == 0) h.postDelayed(adimR, ms);
     }
 
-    private void bitir(boolean basarili, String hata) {
+    /** Instagram adımları bitti (başarılı ya da değil): akış iş parçacığına haber ver. */
+    private void instagramBitti(boolean basarili, String hata) {
         Gorev g = gorev;
-        if (g == null) return;
-        gorev = null;
+        if (g == null || g.instagramSonuc != 0) return;
         h.removeCallbacks(adimR);
         h.removeCallbacks(zamanAsimiR);
-        if (basarili) {
-            OtoPaylasim.sonucYaz(this, g.uri, "paylasildi", "");
-            OtoPaylasim.sonSonuc(this, "✓ Paylaşıldı");
-            UretimServisi.bitti(this, "Instagram'a paylaşıldı ✓");
-        } else {
-            OtoPaylasim.sonucYaz(this, g.uri, "hata", hata);
-            OtoPaylasim.hata(this, hata == null ? "Bilinmeyen hata" : hata);
-        }
-        // yükleme bitsin diye biraz bekle, sonra ana ekrana dön ve gerekirse ekranı kilitle
-        h.postDelayed(() -> {
-            performGlobalAction(GLOBAL_ACTION_HOME);
-            OtoPaylasim.uyutmaBirak();
-            if (g.ekranKapaliydi) h.postDelayed(() -> OtoPaylasim.ekraniKilitle(this), 1200);
-        }, basarili ? YUKLEME_BEKLE : 1500);
+        g.hata = hata;
+        g.instagramSonuc = basarili ? 1 : -1;
+        g.instagramBitti.countDown();
     }
 
     // ------------------------------------------------------------------ yardımcılar

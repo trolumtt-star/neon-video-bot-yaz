@@ -9,7 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 
 /** Video üretilirken uygulamayı (ekran kapalıyken de) canlı tutan ön plan servisi. */
@@ -21,6 +23,20 @@ public class UretimServisi extends Service {
     static final String DURDUR = "com.neonvideobot.app.DURDUR";
 
     private PowerManager.WakeLock kilit;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    /** Ekran kapalıyken üretim 60 sn ilerlemezse (Android yavaşlattıysa) gece modunu aç. */
+    private final Runnable bekci = new Runnable() {
+        @Override
+        public void run() {
+            MainActivity m = MainActivity.ornek;
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            long gecen = System.currentTimeMillis() - MainActivity.sonNabiz;
+            if (m != null && MainActivity.uretimSuruyor && gecen > 60_000 && pm != null && !pm.isInteractive()) {
+                try { m.geceModuAc(); } catch (Exception ignored) { }
+            }
+            h.postDelayed(this, 10_000);
+        }
+    };
 
     static void kanallar(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -91,11 +107,14 @@ public class UretimServisi extends Service {
             kilit.setReferenceCounted(false);
         }
         kilit.acquire(3 * 60 * 60 * 1000L);
+        h.removeCallbacks(bekci);
+        h.postDelayed(bekci, 10_000);
         return START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        h.removeCallbacks(bekci);
         if (kilit != null && kilit.isHeld()) kilit.release();
         super.onDestroy();
     }

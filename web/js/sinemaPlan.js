@@ -2,6 +2,7 @@
 // Gemini varsa JSON şemayla yazdırır; yoksa anahtar kelimelerden hazır şablon kurar.
 import { MEKANLAR, KAMERALAR, TIPLER, EYLEMLER } from './sinemaMotor.js';
 import { metinModelleri } from './gemini.js';
+import { uyu } from './zaman.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 export const RUHLAR = ['huzunlu', 'destansi', 'neseli', 'gergin', 'umut'];
@@ -83,7 +84,7 @@ export async function planGemini(ayar, istem, varyant = 0, durum = () => { }) {
       let m = await r.text(); try { m = JSON.parse(m).error.message; } catch { }
       if ((r.status === 400 || r.status === 403) && /API key|API_KEY|permission/i.test(m)) throw new Error('API anahtarı geçersiz. Ayarlardan kontrol et.');
       son = new Error(`Gemini ${r.status} (${model}): ${m}`);
-      if (r.status >= 500 && i === 0) { durum(`Gemini yoğun (${model}), tekrar deneniyor…`); await new Promise(res => setTimeout(res, 4000)); continue; }
+      if (r.status >= 500 && i === 0) { durum(`Gemini yoğun (${model}), tekrar deneniyor…`); await uyu(4000); continue; }
       if (r.status === 429) durum(`${model} kotası doldu, sıradaki model deneniyor…`);
       break; // 400/404/429: sıradaki model
     }

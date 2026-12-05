@@ -60,6 +60,56 @@ public class MainActivity extends Activity {
     private static final Locale TR = new Locale("tr", "TR");
     static final String OTO_URET = "otoUret";
     private volatile String bekleyenKomut = null;
+    // üretim bekçisi: JS her ilerlemede nabız atar; ekran kapalıyken nabız durursa gece modu açılır
+    static volatile long sonNabiz = 0;
+    static volatile boolean uretimSuruyor = false;
+    private boolean geceModunda = false;
+    private volatile boolean otoUretimde = false;
+    private PowerManager.WakeLock geceKilidi;
+
+    /**
+     * Ekran kapalıyken Android uygulamanın içindeki zamanlamayı/çizimi yavaşlatıp üretimi durdurabiliyor.
+     * Üretim takılınca: ekranı en kısık parlaklıkta, kilit ekranının üstünde siyah olarak açarız.
+     * Uygulama görünür olunca üretim kaldığı yerden devam eder; bitince ekran tekrar kilitlenir.
+     */
+    @SuppressWarnings("deprecation")
+    void geceModuAc() {
+        if (!geceModunda) {
+            geceModunda = true;
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.screenBrightness = 0.01f;
+            getWindow().setAttributes(lp);
+            if (web != null) web.evaluateJavascript("window.geceModu && window.geceModu(true)", null);
+        }
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            if (geceKilidi == null) {
+                geceKilidi = pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "NeonVideoBot:gece");
+                geceKilidi.setReferenceCounted(false);
+            }
+            geceKilidi.acquire(20_000); // ekranı yakar; sonra pencerenin KEEP_SCREEN_ON'u açık tutar
+        }
+        // başka uygulamaya geçildiyse öne getir
+        PaylasimErisimServisi.etkinlikBaslat(this, new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        sonNabiz = System.currentTimeMillis();
+    }
+
+    void geceModuKapat(boolean kilitle) {
+        if (!geceModunda) return;
+        geceModunda = false;
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        getWindow().setAttributes(lp);
+        if (!otoUretimde) { setShowWhenLocked(false); setTurnScreenOn(false); }
+        if (web != null) web.evaluateJavascript("window.geceModu && window.geceModu(false)", null);
+        if (geceKilidi != null && geceKilidi.isHeld()) geceKilidi.release();
+        // ekranı biz açtık: üretim bitince tekrar kilitle (zamanlanmış paylaşım sürecekse o kilitler)
+        if (kilitle && !otoUretimde) OtoPaylasim.ekraniKilitle(this);
+    }
 
     void uretimiDurdur() {
         runOnUiThread(() -> web.evaluateJavascript("window.uretimiDurdur && window.uretimiDurdur()", null));
@@ -164,6 +214,7 @@ public class MainActivity extends Activity {
     private boolean otoNiyet(Intent i) {
         if (i == null || !i.getBooleanExtra(OTO_URET, false)) return false;
         i.removeExtra(OTO_URET);
+        otoUretimde = true;
         setShowWhenLocked(true);
         setTurnScreenOn(true);
         bekleyenKomut = "uret";
@@ -290,6 +341,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void arkaPlanBasla() {
+            sonNabiz = System.currentTimeMillis();
+            uretimSuruyor = true;
             Intent i = new Intent(MainActivity.this, UretimServisi.class);
             try { startForegroundService(i); } catch (Exception ignored) { }
         }
@@ -301,6 +354,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void arkaPlanBitir(String mesaj) {
+            uretimSuruyor = false;
+            runOnUiThread(() -> geceModuKapat(true));
             stopService(new Intent(MainActivity.this, UretimServisi.class));
             if (mesaj != null && !mesaj.isEmpty()) UretimServisi.bitti(MainActivity.this, mesaj);
         }
@@ -404,6 +459,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void otoUretimBitti(int adet) {
             runOnUiThread(() -> {
+                otoUretimde = false;
                 setShowWhenLocked(false);
                 setTurnScreenOn(false);
                 if (adet > 0) OtoPaylasim.baslat(MainActivity.this, false);
@@ -437,6 +493,14 @@ public class MainActivity extends Activity {
             });
         }
 
+        // ------------------------------------------------ üretim bekçisi
+        @JavascriptInterface
+        public void nabiz() { sonNabiz = System.currentTimeMillis(); }
+
+        /** Gece modu ekranına dokunulunca: karartmayı kaldır (üretim sürer). */
+        @JavascriptInterface
+        public void geceModuBitir() { runOnUiThread(() -> geceModuKapat(false)); }
+
         // ------------------------------------------------ ısınma koruması
         /** {pil: pil sıcaklığı °C, termal: 0-6 (Android termal durumu), headroom: 0-1+ (yoksa -1)} */
         @JavascriptInterface
@@ -463,7 +527,7 @@ public class MainActivity extends Activity {
         public void ekranKarart(boolean karart) {
             runOnUiThread(() -> {
                 WindowManager.LayoutParams lp = getWindow().getAttributes();
-                lp.screenBrightness = karart ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                lp.screenBrightness = karart || geceModunda ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
                 getWindow().setAttributes(lp);
             });
         }

@@ -20,6 +20,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # indirilen bağımlılıkları sakla: her derlemede Maven'den yeniden indirmesin
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - name: Android SDK kontrol
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
@@ -41,8 +50,8 @@ jobs:
           # bağımlılık indirme ara sıra takılıyor: 3 kez dene
           for deneme in 1 2 3; do
             if gradle assembleRelease --no-daemon 2>&1 | tee ../derleme.log; then exit 0; fi
-            if ! grep -q "Could not resolve\|Could not GET\|Read timed out\|Connection reset" ../derleme.log; then exit 1; fi
-            echo "İndirme hatası, $deneme. deneme başarısız; 20 sn sonra tekrar…"; sleep 20
+            if ! grep -q "Could not resolve\|Could not GET\|Read timed out\|Connection reset\|status code 429" ../derleme.log; then exit 1; fi
+            echo "İndirme hatası, $deneme. deneme başarısız; $((deneme * 45)) sn sonra tekrar…"; sleep $((deneme * 45))
           done
           exit 1
 

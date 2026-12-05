@@ -3,6 +3,13 @@ package com.neonvideobot.app;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.app.admin.DevicePolicyManager;
+import android.content.ClipData;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -18,6 +25,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Calendar;
+import java.util.List;
 
 /**
  * Zamanlanmış Instagram paylaşımı: ayarlar, paylaşım sırası, alarm kurma ve paylaşımı başlatma.
@@ -45,6 +53,8 @@ final class OtoPaylasim {
             if (!o.has("saatler")) o.put("saatler", new JSONArray().put("19:00"));
             if (!o.has("otoEkle")) o.put("otoEkle", true);
             if (!o.has("uret")) o.put("uret", true);
+            if (!o.has("internetAc")) o.put("internetAc", true);
+            if (!o.has("internetTur")) o.put("internetTur", "mobil");
         } catch (Exception ignored) { }
         return o;
     }
@@ -55,6 +65,11 @@ final class OtoPaylasim {
             if (yeni.has("acik")) o.put("acik", yeni.optBoolean("acik"));
             if (yeni.has("otoEkle")) o.put("otoEkle", yeni.optBoolean("otoEkle"));
             if (yeni.has("uret")) o.put("uret", yeni.optBoolean("uret"));
+            if (yeni.has("internetAc")) o.put("internetAc", yeni.optBoolean("internetAc"));
+            if (yeni.has("internetTur")) {
+                String t = yeni.optString("internetTur");
+                o.put("internetTur", "wifi".equals(t) || "ikisi".equals(t) ? t : "mobil");
+            }
             if (yeni.has("saatler")) {
                 JSONArray temiz = new JSONArray();
                 JSONArray a = yeni.optJSONArray("saatler");
@@ -78,6 +93,7 @@ final class OtoPaylasim {
             PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
             o.put("pil", pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName()));
             o.put("instagram", instagramVar(c));
+            o.put("internet", internetVar(c));
             o.put("sonraki", o.optBoolean("acik") ? sonrakiZaman(c) : 0);
             o.put("sonSonuc", sp(c).getString("sonSonuc", ""));
         } catch (Exception ignored) { }
@@ -239,6 +255,59 @@ final class OtoPaylasim {
 
     static boolean instagramVar(Context c) {
         try { c.getPackageManager().getPackageInfo(IG, 0); return true; } catch (Exception e) { return false; }
+    }
+
+    /** Gerçekten internete çıkabilen bir bağlantı var mı? */
+    static boolean internetVar(Context c) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network n = cm.getActiveNetwork();
+            NetworkCapabilities k = n == null ? null : cm.getNetworkCapabilities(n);
+            return k != null && k.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && k.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Videoyu Instagram'a veren paylaşım niyeti (tam uzunluk için gönderi hedefi öncelikli). */
+    static Intent instagramNiyeti(Context c, String uriS, String aciklama) {
+        Uri uri = Uri.parse(uriS);
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("video/*");
+        i.putExtra(Intent.EXTRA_STREAM, uri);
+        i.putExtra(Intent.EXTRA_TEXT, aciklama == null ? "" : aciklama);
+        i.setClipData(ClipData.newRawUri("video", uri));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        ComponentName hedef = instagramHedefi(c);
+        if (hedef != null) i.setComponent(hedef);
+        else i.setPackage(IG);
+        return i;
+    }
+
+    /**
+     * Instagram'ın paylaşım hedefini seç. Önce normal "gönderi" (Akış) hedefi: videoyu tam uzunluğuyla alır
+     * ve Instagram video gönderilerini zaten Reels olarak yayınlar. Reels kamerası hedefi (Clips) videoyu
+     * kameranın süre sınırına (15/30/60/90 sn) göre kırptığı için sadece yedek olarak kullanılır.
+     */
+    private static ComponentName instagramHedefi(Context c) {
+        Intent sorgu = new Intent(Intent.ACTION_SEND).setType("video/*").setPackage(IG);
+        List<ResolveInfo> l;
+        try { l = c.getPackageManager().queryIntentActivities(sorgu, PackageManager.MATCH_DEFAULT_ONLY); }
+        catch (Exception e) { return null; }
+        if (l == null || l.isEmpty()) return null;
+        ActivityInfo reels = null, akis = null;
+        for (ResolveInfo r : l) {
+            ActivityInfo a = r.activityInfo;
+            if (a == null) continue;
+            String ad = a.name.toLowerCase(java.util.Locale.ROOT);
+            if (ad.contains("story") || ad.contains("direct") || ad.contains("thread")) continue;
+            if (reels == null && (ad.contains("clips") || ad.contains("reel"))) reels = a;
+            else if (akis == null && ad.endsWith(".sharehandleractivity")) akis = a;
+        }
+        ActivityInfo s = akis != null ? akis : reels;
+        return s == null ? null : new ComponentName(s.packageName, s.name);
     }
 
     static void ekraniKilitle(Context c) {

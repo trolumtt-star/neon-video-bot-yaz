@@ -167,6 +167,10 @@ details.yardim code { color: var(--red2); }
 .toast.goster { transform: translate(-50%, 0); }
 .oynatici { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; padding: 20px; }
 .oynatici.goster { display: flex; }
+/* ---------- gece modu (ekran kapalıyken üretim takılınca) */
+#gece { position: fixed; inset: 0; z-index: 9999; background: #000; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #3a3a3a; font-size: 13px; text-align: center; padding: 30px; }
+#gece.goster { display: flex; }
+#gece b { color: #555; font-size: 15px; }
 /* ---------- otomatik instagram */
 .otoKart { margin-top: 26px; padding-top: 6px; border-top: 1px solid var(--line); }
 .saatler { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
@@ -277,6 +281,8 @@ details.yardim code { color: var(--red2); }
           </div>
           <div class="anahtarlar">Yeni videoları otomatik sıraya ekle <button class="anahtar-sw" id="oto-otoEkle"></button></div>
           <div class="anahtarlar">Sırada video yoksa önce bir tane üret <button class="anahtar-sw" id="oto-uret"></button></div>
+          <div class="anahtarlar">İnternet kapalıysa aç, yükleme bitince kapat <button class="anahtar-sw" id="oto-internetAc"></button></div>
+          <div class="alan" id="otoInternetSatir" style="margin-top:12px"><label>Hangisini açayım?</label><select id="otoInternetTur"><option value="mobil">Mobil veri</option><option value="wifi">Wi-Fi</option><option value="ikisi">Önce Wi-Fi, bağlanmazsa mobil veri</option></select><div class="sinemaNot" style="text-align:left">Sadece senin kapalı bıraktığını açar; paylaşım bitip video yüklenince tekrar kapatır. Zaten açıksa dokunmaz.</div></div>
 
           <div class="alan" style="margin-top:18px"><label>Telefon izinleri</label>
             <div class="izin" id="izErisim"><div>Erişilebilirlik<small>Instagram'da İleri → açıklama → Paylaş adımlarını senin yerine yapar. <a href="#" id="izKisitli" class="anahtarAl" style="margin:4px 0 0">Açılmıyor / gri mi? Buraya dokun →</a></small></div><button>Aç</button></div>
@@ -312,5 +318,6 @@ details.yardim code { color: var(--red2); }
 <div class="toast" id="toast"></div>
 <div class="oynatici" id="oynatici"><video id="video" controls playsinline></video><button class="btn kirmizi" id="kapatOyn">Kapat</button></div>
 <script type="module" src="js/app.js"></script>
+<div id="gece"><b>🌙 Gece üretimi</b><div>Ekran kapalıyken Android üretimi durdurduğu için ekran karartılarak açık tutuluyor.<br>Video bitince ekran kendisi kilitlenir.</div><div id="geceYuzde"></div><div style="margin-top:14px">Kullanmak için dokun</div></div>
 </body>
 </html>

@@ -7,5 +7,4 @@
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
-    android:notificationTimeout="300"
-    android:packageNames="com.instagram.android" />
+    android:notificationTimeout="300" />

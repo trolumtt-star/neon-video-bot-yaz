@@ -2,7 +2,8 @@ import { senaryoUret, seslendir, modelTemizle, METIN_MODELLERI } from './gemini.
 import { HAZIR } from './yerel.js';
 import { rastgeleSenaryo } from './uretec.js';
 import { metniCoz, metneCevir, BOS_SABLON } from './senaryoMetin.js';
-import { telefonSesiVar, telefonlaSeslendir, bosluk } from './sesTelefon.js';
+import { telefonSesiVar, telefonlaSeslendir } from './sesTelefon.js';
+import { uyu, bosluk } from './zaman.js';
 import { planla, cizici, OW, OH, FPS } from './sahne.js';
 import { miksle, muzik } from './ses.js';
 import { kodla } from './kodla.js';
@@ -190,10 +191,21 @@ const adimlariSifirla = () => ['senaryo', 'ses', 'video', 'kayit'].forEach(a => 
 let sonBildirim = 0;
 const bar = (p, metin) => {
   $('#bar').style.width = (p * 100).toFixed(1) + '%';
+  if (geceAcik) $('#geceYuzde').textContent = `${metin || 'Video üretiliyor'} · %${Math.round(p * 100)}`;
   const simdi = Date.now();
+  try { A?.nabiz?.(); } catch { }
   if (A?.bildirim && simdi - sonBildirim > 1500) { sonBildirim = simdi; try { A.bildirim(metin || 'Video üretiliyor', Math.round(p * 100)); } catch { } }
 };
 const onizCtx = $('#onizleme').getContext('2d');
+
+// ------------------------------------------------------------ GECE MODU
+// Ekran kapalıyken üretim takılırsa telefon ekranı en kısık, simsiyah açar (üretim sürsün diye).
+let geceAcik = false;
+window.geceModu = acik => {
+  geceAcik = !!acik;
+  $('#gece').classList.toggle('goster', geceAcik);
+};
+$('#gece').onclick = () => { window.geceModu(false); try { A?.geceModuBitir?.(); } catch { } };
 
 $('#olusturBtn').onclick = () => uretimBaslat(ayar.adet);
 
@@ -242,7 +254,6 @@ $('#durdurBtn').onclick = () => { iptalIstek = true; toast('Durduruluyor…'); }
 // ------------------------------------------------------------ ISINMA KORUMASI
 // Pil sıcaklığı + Android'in termal durumuna bakar. Ilıksa üretimi yavaşlatır,
 // sınırı geçtiyse ekranı karartıp telefon soğuyana kadar bekler, sonra kaldığı yerden devam eder.
-const uyu = ms => new Promise(r => setTimeout(r, ms));
 function isiOku() {
   try { const o = JSON.parse(A?.isiDurum?.() || 'null'); if (o) return o; } catch { }
   return null;
@@ -270,7 +281,7 @@ async function isiNefes(videoArasi = false) {
   const sinir = Number(ayar.isiSinir) || 41;
   let o = isiOku(), sv = isiSeviye(o, sinir);
   isiYaz(o);
-  if (sv === 'ilik') { await uyu(videoArasi ? 3000 : 900); return; }
+  if (sv === 'ilik') { try { A.nabiz?.(); } catch { } await uyu(videoArasi ? 3000 : 900); return; }
   if (sv !== 'sicak') return;
   // soğuma molası
   try { A.ekranKarart?.(true); } catch { }
@@ -281,7 +292,7 @@ async function isiNefes(videoArasi = false) {
     const yazi = `Soğuma molası · ${o?.pil ? o.pil.toFixed(1) + '°C' : ''} · ${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
     $('#olusturAlt').textContent = '🌡️ soğuyor';
     isiYaz(o, ' · soğuma molası');
-    try { A.bildirim(yazi, -1); } catch { }
+    try { A.bildirim(yazi, -1); A.nabiz?.(); } catch { }
     await uyu(5000);
     o = isiOku();
     // sınırın 3 derece altına inip termal durum normale dönünce devam
@@ -527,13 +538,13 @@ function otoSirayaEkle(uri, aciklama, baslik) {
 }
 function otoKaydet(degisen) {
   Object.assign(oto, degisen);
-  try { A?.otoAyarKaydet?.(JSON.stringify({ acik: oto.acik, saatler: oto.saatler, otoEkle: oto.otoEkle, uret: oto.uret })); } catch { }
+  try { A?.otoAyarKaydet?.(JSON.stringify({ acik: oto.acik, saatler: oto.saatler, otoEkle: oto.otoEkle, uret: oto.uret, internetAc: oto.internetAc, internetTur: oto.internetTur })); } catch { }
   otoYukle(); otoCiz();
 }
 function otoCiz() {
   const kutu = $('#otoKutu'); if (!kutu) return;
   if (!A?.otoDurum) { kutu.innerHTML = '<div class="sinemaNot" style="text-align:left">Otomatik paylaşım sadece telefondaki uygulamada çalışır.</div>'; return; }
-  for (const k of ['acik', 'otoEkle', 'uret']) {
+  for (const k of ['acik', 'otoEkle', 'uret', 'internetAc']) {
     const sw = $('#oto-' + k);
     sw.classList.toggle('acik', !!oto[k]);
     sw.onclick = () => {
@@ -541,6 +552,8 @@ function otoCiz() {
       otoKaydet({ [k]: !oto[k] });
     };
   }
+  const it = $('#otoInternetTur'); it.value = oto.internetTur || 'mobil'; it.onchange = () => otoKaydet({ internetTur: it.value });
+  $('#otoInternetSatir').style.display = oto.internetAc === false ? 'none' : '';
   const ch = $('#otoSaatler'); ch.innerHTML = '';
   (oto.saatler || []).forEach(sa => {
     const b = document.createElement('button'); b.className = 'saatCip'; b.innerHTML = `${esc(sa)} <i>✕</i>`;
@@ -583,7 +596,7 @@ window.otoYenile = () => { otoYukle(); otoCiz(); if ($('#s-videolar').classList.
 async function otoUretCalistir() {
   sayfaAc('olustur');
   // elle başlatılmış bir üretim sürüyorsa bitmesini bekle
-  while (calisiyor) await new Promise(r => setTimeout(r, 2000));
+  while (calisiyor) await uyu(2000);
   otoModu = true;
   let n = 0;
   try { n = await uretimBaslat(1); } finally { otoModu = false; }
@@ -593,4 +606,4 @@ window.otoUret = () => { otoUretCalistir(); return true; };
 
 apiDurum(); adetCiz(); ayarDoldur(); ozelGunCiz(); kaynakCiz();
 otoYukle(); otoCiz();
-try { if (A?.bekleyenKomut?.() === 'uret') setTimeout(() => window.otoUret(), 800); } catch { }
+try { if (A?.bekleyenKomut?.() === 'uret') uyu(800).then(() => window.otoUret()); } catch { }

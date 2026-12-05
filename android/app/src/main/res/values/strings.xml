@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="erisim_ozet">Belirlediğin saatte üretilen videoları Instagram\'a kendisi paylaşır.</string>
-    <string name="erisim_aciklama">Neon Video Bot, Ayarlar → Otomatik Instagram\'da seçtiğin saatlerde videoyu Instagram\'da açar; İleri, açıklama ve Paylaş adımlarını senin yerine yapar. Sadece Instagram ekranlarını okur ve sadece zamanlanmış paylaşım sırasında dokunur; başka hiçbir uygulamaya bakmaz, hiçbir veri göndermez.</string>
+    <string name="erisim_aciklama">Neon Video Bot, Ayarlar → Otomatik Instagram\'da seçtiğin saatlerde videoyu Instagram\'da açar; İleri, açıklama ve Paylaş adımlarını senin yerine yapar. İnternet kapalıysa Wi-Fi/mobil veriyi açar, video yüklenince (senin açmadığın) interneti tekrar kapatır. Sadece zamanlanmış paylaşım sırasında Instagram\'a ve internet ayarlarına dokunur; başka zamanlarda hiçbir şey yapmaz, hiçbir veri göndermez.</string>
     <string name="yonetici_aciklama">Paylaşım için ekran kapalıyken açıldıysa, paylaşım bitince ekranı tekrar kilitlemek için kullanılır.</string>
 </resources>
