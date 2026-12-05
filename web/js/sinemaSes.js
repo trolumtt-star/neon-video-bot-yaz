@@ -18,6 +18,35 @@ const RUH = {
 };
 function rnd(s) { s = (Math.abs(s | 0) % 2147483646) + 1; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
+/**
+ * Anlatımı müziğin üstüne bindirir: anlatım sırasında müzik/efekt kısılır (ducking).
+ * Sahne anlatımı sahne başından 0.35 sn sonra, kapanış anlatımı kapanıştan 1.6 sn sonra başlar.
+ */
+export function anlatimKaristir(sig, plan) {
+  const parcalar = [];
+  for (const s of plan.sahneler) if (s.anlatimSes) parcalar.push([s.bas + .35, s.anlatimSes]);
+  if (plan.kapanis?.anlatimSes) parcalar.push([plan.kapanisBas + 1.6, plan.kapanis.anlatimSes]);
+  if (!parcalar.length) return sig;
+  const n = sig.length, kis = new Float32Array(n).fill(1), rampa = Math.floor(SR * .25);
+  for (const [t, p] of parcalar) {
+    const a = Math.floor(t * SR), b = Math.min(n, a + p.length);
+    for (let i = Math.max(0, a - rampa); i < Math.min(n, b + rampa); i++) {
+      const k = i < a ? (a - i) / rampa : i >= b ? (i - b) / rampa : 0;
+      kis[i] = Math.min(kis[i], .32 + .68 * k);
+    }
+  }
+  const o = new Float32Array(n);
+  for (let i = 0; i < n; i++) o[i] = sig[i] * kis[i];
+  for (const [t, p] of parcalar) {
+    // anlatım seviyesi: tepe ~0.9
+    let tepe = 1e-3; for (let i = 0; i < p.length; i += 7) tepe = Math.max(tepe, Math.abs(p[i]));
+    const k = .9 / tepe, a = Math.floor(t * SR);
+    for (let i = 0; i < p.length && a + i < n; i++) if (a + i >= 0) o[a + i] += p[i] * k;
+  }
+  for (let i = 0; i < n; i++) o[i] = Math.tanh(o[i] * 1.05) * .97;
+  return o;
+}
+
 export async function sinemaSesi(plan) {
   const n = Math.floor(SR * plan.sure), ctx = new OfflineAudioContext(1, n, SR);
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(ctx.destination);

@@ -209,7 +209,11 @@ details.yardim code { color: var(--red2); }
     <section class="sayfa aktif" id="s-olustur">
       <div class="sahne">
         <button class="buyuk" id="olusturBtn"><div class="halka"></div><div class="ic"><span id="olusturYazi">OLUŞTUR</span><small id="olusturAlt">dokun ve başlasın</small></div></button>
-        <div class="kaynak" id="kaynak"><button data-k="otomatik">🎲 Otomatik</button><button data-k="kuyruk">📝 Senaryolarım</button><button data-k="gemini">✨ Gemini</button><button data-k="sinema">🎬 Sinema 3D</button></div>
+        <div class="kaynak" id="kaynak"><button data-k="film">🎥 Reklam filmi</button><button data-k="otomatik">🎲 Otomatik</button><button data-k="kuyruk">📝 Senaryolarım</button><button data-k="gemini">✨ Gemini</button><button data-k="sinema">🎬 Sinema 3D</button></div>
+        <div class="sinemaPanel" id="filmPanel">
+          <textarea id="filmIstem" placeholder="Bu videoda ne anlatılsın? (boş bırakabilirsin) Örn: Eşyaları özenle paketliyoruz, kamyona yüklüyoruz, otoyolda yeni şehre gidiyoruz, yeni evde eşyaları yerleştiriyoruz."></textarea>
+          <div class="sinemaNot">Gemini işini sahne sahne yazar; hazır mekanımız yoksa (ev içi, kamyon, dükkan, atölye…) o sahneyi <b>kendisi çizer</b>. Her sahneyi işletme sahibi gibi anlatır, altyazı ve müzik eklenir.</div>
+        </div>
         <div class="sinemaPanel" id="sinemaPanel">
           <div class="ozelGun" id="ozelGun"></div>
           <textarea id="sinemaIstem" placeholder="Videoyu anlat… Örn: Çanakkale'de cephede savaşırken askerler siperde bekliyor, top sesleri yükseliyor, sonra hücuma kalkıyorlar."></textarea>
@@ -266,6 +270,7 @@ details.yardim code { color: var(--red2); }
       <div class="alan"><label>Ürünler / hizmetler (virgülle)</label><input id="urunler" placeholder="ör. doğum günü pastası, profiterol"></div>
       <div class="alan"><label>Müşteri senden nasıl alır?</label><select id="tip"><option value="siparis">Sipariş verir (ürün, yemek, eve teslim)</option><option value="randevu">Randevu alır (kuaför, klinik, usta)</option><option value="rezervasyon">Rezervasyon yaptırır (restoran, otel, salon)</option><option value="teklif">Fiyat teklifi ister (tamir, tadilat, nakliye)</option><option value="bilgi">Bilgi alıp satın alır / kayıt olur (kurs, yazılım, danışmanlık)</option></select></div>
       <div class="alan"><label>Öne çıkan özellikler (virgülle)</label><input id="farklar" placeholder="ör. Aynı gün teslimat, Ev yapımı"></div>
+      <div class="alan"><label>Reklamda ne vurgulansın / hangi sahneler olsun?</label><textarea id="vurgu" placeholder="ör. Eşyaları paketleme, kamyona yükleme, otoyolda yolculuk, yeni eve taşıma. Hiçbir eşya kırılmadan."></textarea></div>
       <div class="alan"><label>Slogan</label><input id="slogan"></div>
       <div class="satir">
         <div class="alan"><label>Buton yazısı</label><input id="cta"></div>
@@ -351,6 +356,7 @@ details.yardim code { color: var(--red2); }
   <div class="alan"><label class="zorunlu">Ürünler / hizmetler (virgülle)</label><input id="k-urunler" placeholder="ör. doğum günü pastası, profiterol, cheesecake"></div>
   <div class="alan"><label>Müşteri senden nasıl alır?</label><select id="k-tip"><option value="siparis">Sipariş verir (ürün, yemek, eve teslim)</option><option value="randevu">Randevu alır (kuaför, klinik, usta)</option><option value="rezervasyon">Rezervasyon yaptırır (restoran, otel, salon)</option><option value="teklif">Fiyat teklifi ister (tamir, tadilat, nakliye)</option><option value="bilgi">Bilgi alıp satın alır / kayıt olur (kurs, yazılım, danışmanlık)</option></select></div>
   <div class="alan"><label>Öne çıkan özellikler (virgülle)</label><input id="k-farklar" placeholder="ör. Aynı gün teslimat, Ev yapımı, Kapıda ödeme"></div>
+  <div class="alan"><label>Reklamda ne vurgulansın / hangi sahneler olsun?</label><textarea id="k-vurgu" placeholder="ör. Eşyaları paketleme, kamyona yükleme, otoyolda yolculuk, yeni eve taşıma. Hiçbir eşya kırılmadan."></textarea></div>
   <div class="alan"><label>Kısa açıklama</label><textarea id="k-urun" placeholder="ör. Ev yapımı yaş pasta ve tatlılar, aynı gün eve teslim."></textarea></div>
   <div class="alan"><label>Slogan</label><input id="k-slogan" placeholder="ör. Her kutlamanın tatlı hali."></div>
   <div class="satir">

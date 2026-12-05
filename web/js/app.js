@@ -2,21 +2,24 @@ import { senaryoUret, seslendir, modelTemizle, METIN_MODELLERI } from './gemini.
 import { HAZIR } from './yerel.js';
 import { rastgeleSenaryo, genellestir } from './uretec.js';
 import { metniCoz, metneCevir, BOS_SABLON } from './senaryoMetin.js';
-import { telefonSesiVar, telefonlaSeslendir } from './sesTelefon.js';
+import { telefonSesiVar, telefonlaSeslendir, telefonlaAnlat } from './sesTelefon.js';
 import { uyu, bosluk } from './zaman.js';
 import { planla, cizici, OW, OH, FPS } from './sahne.js';
 import { miksle, muzik } from './ses.js';
 import { kodla } from './kodla.js';
 import { planGemini, planYerel, planHazirla, OZEL_GUNLER } from './sinemaPlan.js';
 import { cizici as sinemaCizici, OW as SOW, OH as SOH, FPS as SFPS } from './sinemaMotor.js';
-import { sinemaSesi } from './sinemaSes.js';
+import { sinemaSesi, anlatimKaristir } from './sinemaSes.js';
+import { reklamPlani, sahneCiz, reklamYerel } from './reklamFilm.js';
+import { sahneHazirla } from './svgSahne.js';
+import { anlatimSeslendir } from './gemini.js';
 
 const $ = s => document.querySelector(s);
 const A = window.Android || null;
 const VARSAYILAN = {
   apiKey: '', marka: '', sinemaIstem: '',
   // işletme bilgileri (ilk açılıştaki kurulumda sorulur)
-  isletmeTuru: '', urun: '', urunler: '', tip: 'siparis', farklar: '',
+  isletmeTuru: '', urun: '', urunler: '', tip: 'siparis', farklar: '', vurgu: '',
   slogan: '', cta: 'Hemen arayın', iletisim: '', sektorler: '', hashtagler: '',
   skecTuru: 'genel', // 'asistan': yapay zeka telefon asistanı satanlar için (telefonu yapay zeka açar)
   ekTalimat: '', palet: 'kirmizi', aiSes: 'Zephyr', sesMotoru: 'telefon', muzik: true,
@@ -67,7 +70,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => sayfaAc(b
 function apiDurum() {
   const d = $('#apiDurum');
   const tel = telefonSesiVar();
-  const yazi = ayar.kaynak === 'sinema' ? (ayar.apiKey && navigator.onLine ? 'Sinema · Gemini' : 'Sinema · şablon') : ayar.kaynak === 'otomatik' ? (navigator.onLine ? 'Otomatik' : 'İnternetsiz mod') : ayar.kaynak === 'gemini' ? (ayar.apiKey ? 'Gemini bağlı' : 'API yok') : (navigator.onLine ? 'Çevrimiçi' : 'İnternetsiz mod');
+  const yazi = ayar.kaynak === 'film' ? (ayar.apiKey && navigator.onLine ? 'Reklam filmi · Gemini' : 'Reklam filmi · hazır sahneler') : ayar.kaynak === 'sinema' ? (ayar.apiKey && navigator.onLine ? 'Sinema · Gemini' : 'Sinema · şablon') : ayar.kaynak === 'otomatik' ? (navigator.onLine ? 'Otomatik' : 'İnternetsiz mod') : ayar.kaynak === 'gemini' ? (ayar.apiKey ? 'Gemini bağlı' : 'API yok') : (navigator.onLine ? 'Çevrimiçi' : 'İnternetsiz mod');
   d.className = 'durum ' + (ayar.kaynak === 'gemini' && !ayar.apiKey ? 'yok' : 'ok');
   d.querySelector('span').textContent = yazi + (ayar.sesMotoru === 'telefon' && !tel && A ? ' · ses yok' : '');
 }
@@ -87,6 +90,8 @@ function kaynakCiz() {
     b.onclick = () => { ayar.kaynak = b.dataset.k; yaz('nvb_ayar', ayar); kaynakCiz(); apiDurum(); };
   });
   $('#sinemaPanel').classList.toggle('goster', ayar.kaynak === 'sinema');
+  $('#filmPanel').classList.toggle('goster', ayar.kaynak === 'film');
+  if (ayar.kaynak === 'film') { $('#siradaki').innerHTML = ayar.apiKey ? `🎥 <b>${esc(ayar.marka || 'İşletmen')}</b> için işini anlatan reklam filmi: Gemini sahneleri yazar ve <b>çizer</b>, sen anlatırsın.` : '🎥 Gemini anahtarı olmadan hazır sahnelerle kısa tanıtım yapılır. Sahneleri Gemini\'nin çizmesi için Ayarlar\'a ücretsiz anahtar ekle.'; return; }
   if (ayar.kaynak === 'sinema') { $('#siradaki').innerHTML = '🎬 Yazdığın hikâyeyi <b>3D filme</b> çevirir: mekan, karakterler, kamera, müzik.'; return; }
   const s = siradakiSen();
   if (ayar.kaynak === 'otomatik') { $('#siradaki').innerHTML = '🎲 Her videoda yeni isimler, meslekler, konular ve mekanlar. <b>İnternet gerekmez.</b>'; return; }
@@ -95,7 +100,7 @@ function kaynakCiz() {
     : (ayar.apiKey ? 'Gemini her video için yeni senaryo yazacak.' : 'Gemini için Ayarlar\'a API anahtarı ekle.');
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ALANLAR = ['apiKey', 'marka', 'isletmeTuru', 'urun', 'urunler', 'tip', 'farklar', 'slogan', 'cta', 'iletisim', 'sektorler', 'hashtagler', 'skecTuru', 'ekTalimat', 'palet', 'aiSes', 'sesMotoru', 'metinModeli', 'sesModeli', 'isiSinir'];
+const ALANLAR = ['apiKey', 'marka', 'isletmeTuru', 'urun', 'urunler', 'tip', 'farklar', 'vurgu', 'slogan', 'cta', 'iletisim', 'sektorler', 'hashtagler', 'skecTuru', 'ekTalimat', 'palet', 'aiSes', 'sesMotoru', 'metinModeli', 'sesModeli', 'isiSinir'];
 function ayarDoldur() {
   ALANLAR.forEach(k => { const e = $('#' + k); if (e) e.value = ayar[k] ?? ''; });
   for (const k of ['muzik', 'dongu', 'isiKoruma', 'isiEkranKapat']) {
@@ -232,7 +237,7 @@ async function uretimBaslat(adet) {
       $('#olusturYazi').textContent = `${i + 1}/${adet}`;
       await isiNefes(true);
       if (iptalIstek) break;
-      try { if (await (ayar.kaynak === 'sinema' ? birSinema(i) : birVideo(i))) basarili++; else break; }
+      try { if (await (ayar.kaynak === 'film' ? birFilm(i) : ayar.kaynak === 'sinema' ? birSinema(i) : birVideo(i))) basarili++; else break; }
       catch (e) {
         if (e.message === 'IPTAL') break;
         console.error(e);
@@ -412,6 +417,8 @@ function ozelGunCiz() {
     k.appendChild(b);
   }
   $('#sinemaIstem').value = ayar.sinemaIstem || '';
+  $('#filmIstem').value = ayar.filmIstem || '';
+  $('#filmIstem').oninput = e => { ayar.filmIstem = e.target.value; yaz('nvb_ayar', ayar); };
   $('#sinemaIstem').oninput = e => { ayar.sinemaIstem = e.target.value; yaz('nvb_ayar', ayar); };
 }
 async function birSinema(i) {
@@ -431,12 +438,17 @@ async function birSinema(i) {
   $('#baslikMini').textContent = '🎬 ' + plan.baslik;
   adim('senaryo', 'tamam');
   if (iptalIstek) throw new Error('IPTAL');
+  return filmBitir(plan, i, aciklama, '🎬 ', 'Sinema');
+}
+
+/** Sinema motoruyla planı çizer, müziği (ve varsa anlatımı) ekler, galeriye kaydeder. */
+async function filmBitir(plan, i, aciklama, onEk, dosyaOnEk) {
   adim('ses', 'aktif'); $('#olusturAlt').textContent = 'müzik besteleniyor';
   await bosluk();
-  const sesSig = await sinemaSesi(plan);
+  const sesSig = anlatimKaristir(await sinemaSesi(plan), plan);
   adim('ses', 'tamam');
   if (iptalIstek) throw new Error('IPTAL');
-  adim('video', 'aktif'); $('#olusturAlt').textContent = '3D çiziliyor';
+  adim('video', 'aktif'); $('#olusturAlt').textContent = 'film çiziliyor';
   const ciz = sinemaCizici(plan);
   const blob = await kodla({
     sure: plan.sure, fps: SFPS, genislik: SOW, yukseklik: SOH, kare: ciz.kare, ses: sesSig,
@@ -452,15 +464,78 @@ async function birSinema(i) {
   kap.getContext('2d').drawImage(ciz.kare(ks.bas + ks.sure * .55), 0, 0, 180, 320);
   const kapak = kap.toDataURL('image/jpeg', .72);
   adim('kayit', 'aktif');
-  const ad = `Sinema_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}_${i + 1}.${blob.type.includes('webm') ? 'webm' : 'mp4'}`;
+  const ad = `${dosyaOnEk}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}_${i + 1}.${blob.type.includes('webm') ? 'webm' : 'mp4'}`;
   const uri = await kaydet(blob, ad);
   const id = Date.now() + '_' + i;
   oturumBlob.set(id, URL.createObjectURL(blob));
-  videolar.unshift({ id, baslik: '🎬 ' + plan.baslik, aciklama, tarih: Date.now(), uri, kapak, ad });
-  otoSirayaEkle(uri, aciklama, '🎬 ' + plan.baslik);
+  videolar.unshift({ id, baslik: onEk + plan.baslik, aciklama, tarih: Date.now(), uri, kapak, ad });
+  otoSirayaEkle(uri, aciklama, onEk + plan.baslik);
   yaz('nvb_videolar', videolar.slice(0, 60));
   adim('kayit', 'tamam');
   return true;
+}
+
+// ------------------------------------------------------------ REKLAM FİLMİ
+// İşletmenin kendi işini anlatan film: Gemini plan yazar, hazır mekan yoksa sahneyi kendisi çizer (SVG),
+// işletme sahibinin ağzından anlatım seslendirilir, altyazı + müzik + marka kapanışı.
+async function birFilm(i) {
+  adimlariSifirla(); bar(0, 'Reklam filmi planlanıyor');
+  $('#baslikMini').textContent = 'Reklam filmi planlanıyor…';
+  adim('senaryo', 'aktif');
+  const durum = m => { $('#olusturAlt').textContent = m; };
+  const istem = ($('#filmIstem').value || '').trim();
+  let ham = null;
+  if (ayar.apiKey && navigator.onLine) {
+    try { ham = await reklamPlani(ayar, istem, i, durum); }
+    catch (e) { if (/API anahtarı/.test(e.message)) throw e; toast('Gemini planı alınamadı, hazır sahnelerle devam: ' + e.message, 5000); }
+  }
+  if (!ham || !(ham.sahneler || []).length) ham = reklamYerel(ayar, i);
+  ham.sahneler = ham.sahneler.slice(0, 8).map(s => ({ ...s, bayrak: false })); // hazır mekanlarda bayrak yok (özel gün değil)
+  $('#baslikMini').textContent = '🎥 ' + (ham.baslik || ayar.marka);
+  // özel sahneleri Gemini çizsin
+  const ozeller = ham.sahneler.filter(s => s.mekan === 'ozel');
+  for (let k = 0; k < ozeller.length; k++) {
+    if (iptalIstek) throw new Error('IPTAL');
+    const sh = ozeller[k];
+    bar(k / ozeller.length, `Sahne ${k + 1}/${ozeller.length} çiziliyor`);
+    durum(`🎨 Gemini sahne çiziyor ${k + 1}/${ozeller.length}: ${String(sh.cizim || '').slice(0, 60)}…`);
+    try { A?.nabiz?.(); } catch { }
+    try {
+      sh.ozel = await sahneCiz(ayar, sh, durum);
+      if (!(await sahneHazirla(sh))) throw new Error('çizim okunamadı');
+    } catch (e) {
+      if (/API anahtarı/.test(e.message)) throw e;
+      // çizilemedi: sahne hazır mekanla devam etsin
+      Object.assign(sh, { mekan: 'sokak', karakterler: [{ tip: 'sivil', eylem: 'yuru', adet: 2 }], kamera: 'yaklas', zaman: sh.zaman || 'sabah' });
+      toast(`Sahne ${k + 1} çizilemedi, hazır mekan kullanıldı.`, 3000);
+    }
+  }
+  adim('senaryo', 'tamam');
+  if (iptalIstek) throw new Error('IPTAL');
+  // anlatım sesi
+  bar(0, 'Anlatım seslendiriliyor');
+  ham.kapanis = { baslik: ham.kapanis?.baslik || ayar.slogan || '', alt: ham.kapanis?.alt ?? ayar.iletisim ?? '', anlatim: ham.kapanis?.anlatim || `${ayar.marka}. ${ayar.slogan || ''}`, bayrak: false };
+  const metinler = [...ham.sahneler.map(s => String(s.anlatim || '').trim()), String(ham.kapanis.anlatim || '').trim()];
+  const dolu = metinler.map((m, j) => [m, j]).filter(([m]) => m);
+  let sesler = null;
+  if (dolu.length && ayar.sesMotoru !== 'kapali') {
+    if (ayar.sesMotoru === 'gemini' && ayar.apiKey && navigator.onLine) {
+      try { sesler = await anlatimSeslendir(ayar, dolu.map(d => d[0]), durum); }
+      catch (e) { toast('Gemini sesi alınamadı, telefonun sesi kullanılıyor.', 4000); }
+    }
+    if (!sesler && telefonSesiVar()) {
+      try { sesler = await telefonlaAnlat(dolu.map(d => d[0]), durum); } catch (e) { toast(e.message, 5000); }
+    }
+  }
+  if (sesler) dolu.forEach(([, j], k) => {
+    const p = sesler[k]; if (!p) return;
+    if (j < ham.sahneler.length) ham.sahneler[j].anlatimSes = p; else ham.kapanis.anlatimSes = p;
+  });
+  const plan = planHazirla(ham, ayar, (Date.now() + i * 7919) % 100000);
+  let aciklama = plan.aciklama || plan.baslik;
+  if (ayar.hashtagler && !aciklama.includes('#')) aciklama += `\n\n${ayar.hashtagler}`;
+  if (iptalIstek) throw new Error('IPTAL');
+  return filmBitir(plan, i, aciklama, '🎥 ', 'Reklam');
 }
 
 async function kaydet(blob, ad) {
@@ -622,8 +697,9 @@ window.otoUret = () => { otoUretCalistir(); return true; };
 // ------------------------------------------------------------ KURULUM (ilk açılış)
 const ORNEK = { marka: 'Tatlı Köşe Pastanesi', isletmeTuru: 'pastane', urun: 'Ev yapımı yaş pasta ve tatlılar, aynı gün eve teslim.',
   urunler: 'doğum günü pastası, profiterol, cheesecake, su böreği', tip: 'siparis', farklar: 'Aynı gün teslimat, Tamamen ev yapımı, Kapıda ödeme',
+  vurgu: 'Mutfakta pastanın hazırlanışı, süsleme, kutulama, kuryeyle eve teslim, doğum günü kutlaması.',
   slogan: 'Her kutlamanın tatlı hali.', cta: 'Hemen sipariş verin', iletisim: '@tatlikose', sektorler: 'Aileler, doğum günleri, ofisler' };
-const KURULUM_ALAN = ['marka', 'isletmeTuru', 'urun', 'urunler', 'tip', 'farklar', 'slogan', 'cta', 'iletisim', 'sektorler'];
+const KURULUM_ALAN = ['marka', 'isletmeTuru', 'urun', 'urunler', 'tip', 'farklar', 'vurgu', 'slogan', 'cta', 'iletisim', 'sektorler'];
 function etiketTemiz(s) { return '#' + s.toLocaleLowerCase('tr-TR').replace(/[^\p{L}\p{N}]/gu, ''); }
 function hashtagOner(a) {
   const t = [a.isletmeTuru, ...(a.sektorler || '').split(',').slice(0, 2)].map(x => (x || '').trim()).filter(Boolean).map(etiketTemiz);
@@ -642,6 +718,7 @@ $('#kurulumBitir').onclick = () => {
   if (!y.isletmeTuru) return toast('Ne iş yaptığını yaz (ör. pastane, kuaför, diş kliniği).');
   if (!y.urunler) return toast('En az bir ürün ya da hizmet yaz.');
   Object.assign(ayar, y, { skecTuru: $('#k-asistan').checked ? 'asistan' : 'genel', kurulum: true });
+  if (ayar.apiKey && ayar.kaynak === 'otomatik') ayar.kaynak = 'film';
   if (!ayar.hashtagler) ayar.hashtagler = hashtagOner(ayar);
   yaz('nvb_ayar', ayar);
   $('#kurulum').classList.remove('goster');

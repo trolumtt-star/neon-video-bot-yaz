@@ -168,24 +168,31 @@ export function planYerel(istem, ayar, varyant = 0) {
 export function planHazirla(ham, ayar, tohum = Date.now() % 100000) {
   const p = { baslik: ham.baslik || 'Video', aciklama: ham.aciklama || '', muzik: RUHLAR.includes(ham.muzik) ? ham.muzik : 'umut', marka: ayar.marka || 'Markan', tohum };
   let t = 0;
-  p.sahneler = (ham.sahneler || []).slice(0, 9).map(x => {
+  p.sahneler = (ham.sahneler || []).slice(0, 9).filter(x => x.mekan !== 'ozel' || x.oz).map(x => {
+    const ozel = x.mekan === 'ozel';
+    // anlatım varsa sahne en az anlatım kadar sürer (ses yoksa okuma hızına göre tahmin)
+    const anlatim = String(x.anlatim || '').trim().slice(0, 220);
+    const okuma = x.anlatimSes ? x.anlatimSes.length / 48000 : anlatim ? anlatim.split(/\s+/).length * .42 + .4 : 0;
     const s = {
-      mekan: MEKANLAR.includes(x.mekan) ? x.mekan : 'sokak', sure: Math.max(3, Math.min(10, +x.sure || 6)),
+      mekan: ozel ? 'ozel' : MEKANLAR.includes(x.mekan) ? x.mekan : 'sokak',
+      sure: Math.max(3, Math.min(14, Math.max(+x.sure || (ozel ? 5.5 : 6), okuma ? okuma + 1.1 : 0))),
+      anlatim, anlatimSes: x.anlatimSes || null, anlatimSure: okuma, oz: x.oz || null,
       zaman: ZAMANLAR.includes(x.zaman) ? x.zaman : 'sabah', kamera: KAMERALAR.includes(x.kamera) ? x.kamera : 'yaklas',
       efekt: (x.efekt || []).filter(e => EFEKTLER.includes(e)), olay: OLAYLAR.includes(x.olay) ? x.olay : 'yok',
-      karakterler: (x.karakterler || []).slice(0, 3).map(k => ({ tip: TIPLER.includes(k.tip) ? k.tip : 'sivil', eylem: EYLEMLER.includes(k.eylem) ? k.eylem : 'dur', adet: Math.max(1, Math.min(70, k.adet | 0 || 1)) })),
+      karakterler: ozel ? [] : (x.karakterler || []).slice(0, 3).map(k => ({ tip: TIPLER.includes(k.tip) ? k.tip : 'sivil', eylem: EYLEMLER.includes(k.eylem) ? k.eylem : 'dur', adet: Math.max(1, Math.min(70, k.adet | 0 || 1)) })),
       yazi: String(x.yazi || '').slice(0, 90), yaziKonum: KONUM.includes(x.yaziKonum) ? x.yaziKonum : 'alt', vurgu: !!x.vurgu && String(x.yazi || '').length <= 16,
       alinti: String(x.alinti || '').slice(0, 220), alintiKimden: String(x.alintiKimden || '').slice(0, 60), yariBayrak: !!x.yariBayrak,
       bayrak: x.bayrak, saat: x.saat || (x.olay === 'siren' ? [9, 4] : null),
     };
     if (s.alinti && s.yazi && s.yaziKonum === 'ust') s.yaziKonum = 'alt';
+    if (s.anlatim && s.yaziKonum === 'alt') s.yaziKonum = s.mekan === 'siyah' ? 'orta' : 'ust'; // alt kısım altyazının
     if (s.alinti) s.sure = Math.max(s.sure, 6.5);
     s.bas = t; t += s.sure;
     if (s.olay === 'siren' || s.olay === 'dur') s.durAni = s.bas + Math.min(3, s.sure * .35);
     return s;
   });
   if (!p.sahneler.length) return planHazirla(planYerel('', ayar), ayar, tohum);
-  p.kapanisBas = t; p.kapanis = { baslik: ham.kapanis?.baslik || '', alt: ham.kapanis?.alt || '', bayrak: ham.kapanis?.bayrak !== false };
-  p.sure = t + 7;
+  p.kapanisBas = t; p.kapanis = { baslik: ham.kapanis?.baslik || '', alt: ham.kapanis?.alt || '', bayrak: ham.kapanis?.bayrak !== false, anlatimSes: ham.kapanis?.anlatimSes || null };
+  p.sure = t + Math.max(7, p.kapanis.anlatimSes ? p.kapanis.anlatimSes.length / 48000 + 2.6 : 0);
   return p;
 }
