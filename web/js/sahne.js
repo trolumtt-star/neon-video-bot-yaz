@@ -359,13 +359,14 @@ export function cizici(plan) {
       const gecen = Math.max(0, t - c.t0 - 0.6);
       // başlık
       o.textAlign = 'center';
-      o.fillStyle = '#8f8a9e'; o.font = F(600, 34); o.fillText('Gelen arama', cx, iy + 170);
-      o.fillStyle = '#fff'; o.font = F(800, 58); o.fillText('Müşteri', cx, iy + 240);
+      const ce = s.cagriEtiket || {};
+      o.fillStyle = '#8f8a9e'; o.font = F(600, 34); o.fillText(ce.ust || 'Gelen arama', cx, iy + 170);
+      o.fillStyle = '#fff'; o.font = F(800, 58); o.fillText(kirp(o, ce.ad || 'Müşteri', iw - 80), cx, iy + 240);
       o.fillStyle = '#8f8a9e'; o.font = F(500, 32); o.fillText(`+90 5${(tohum % 50) + 30} ••• •• ${10 + tohum % 89}`, cx, iy + 290);
       // rozet
       const nab = 0.6 + 0.4 * Math.sin(t * 6);
       o.font = F(800, 34);
-      const et = `${ayar.marka} cevaplıyor`;
+      const et = kirp(o, ce.rozet || `${ayar.marka} cevaplıyor`, iw - 160);
       const ew = o.measureText(et).width + 90;
       const gr = o.createLinearGradient(cx - ew / 2, 0, cx + ew / 2, 0);
       gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[2]);
@@ -451,7 +452,7 @@ export function cizici(plan) {
     o.fillText(kirp(o, s.sonuc.baslik || '', w - 170), x + 146, y + 120);
     o.fillStyle = '#9fb7ad'; o.font = F(500, 32);
     o.fillText(kirp(o, s.sonuc.detay || '', w - 60), x + 40, y + 190);
-    o.fillStyle = '#22e39a'; o.font = F(700, 28); o.fillText('✓ Panele eklendi', x + 40, y + 240);
+    o.fillStyle = '#22e39a'; o.font = F(700, 28); o.fillText(s.panel ? '✓ Onaylandı' : '✓ Panele eklendi', x + 40, y + 240);
     o.restore();
   }
 
@@ -460,16 +461,20 @@ export function cizici(plan) {
     telefonCerceve(t, giris, (ix, iy, iw, ih) => {
       const tr = t - c.t0;
       const px = ix + 50, pw = iw - 100;
-      o.fillStyle = '#fff'; o.font = F(800, 52); o.fillText(`${ayar.marka}`, px, iy + 190);
-      o.fillStyle = '#8f8a9e'; o.font = F(600, 32); o.fillText('Panel · Bugün', px, iy + 238);
+      const pn = s.panel || {};
+      const canli = pn.canli !== false;
+      o.fillStyle = '#fff'; o.font = F(800, 52); o.fillText(kirp(o, pn.baslik || `${ayar.marka}`, pw - (canli ? 200 : 0)), px, iy + 190);
+      o.fillStyle = '#8f8a9e'; o.font = F(600, 32); o.fillText(kirp(o, pn.alt || 'Panel · Bugün', pw), px, iy + 238);
       const nab = 0.5 + 0.5 * Math.sin(t * 6);
-      o.fillStyle = '#ff3045'; yuvarlak(o, ix + iw - 210, iy + 150, 160, 56, 28); o.fill();
-      o.fillStyle = '#fff'; o.beginPath(); o.arc(ix + iw - 180, iy + 178, 8 + 3 * nab, 0, 7); o.fill();
-      o.font = F(800, 30); o.fillText('CANLI', ix + iw - 160, iy + 189);
+      if (canli) {
+        o.fillStyle = '#ff3045'; yuvarlak(o, ix + iw - 210, iy + 150, 160, 56, 28); o.fill();
+        o.fillStyle = '#fff'; o.beginPath(); o.arc(ix + iw - 180, iy + 178, 8 + 3 * nab, 0, 7); o.fill();
+        o.font = F(800, 30); o.fillText('CANLI', ix + iw - 160, iy + 189);
+      }
       // istatistikler
-      const ist = s.istatistik;
+      const ist = s.istatistik || {};
       const tw = (pw - 40) / 3;
-      const kutular = [
+      const kutular = pn.kutular ? pn.kutular.slice(0, 3).map(([a, d, b, r]) => [a, d, b || '', r === 'vurgu' ? pal[0] : r || '#fff']) : [
         ['Bugün arama', ist.arama, '', '#fff'],
         ['Kaçan arama', 0, '', '#22e39a'],
         [ist.kazanc_etiketi, ist.kazanc, ist.birim, pal[0]],
@@ -480,24 +485,27 @@ export function cizici(plan) {
         o.globalAlpha = p;
         o.fillStyle = '#1a1622'; yuvarlak(o, x, y, tw, 190, 28); o.fill();
         o.strokeStyle = '#2c2638'; o.lineWidth = 2; yuvarlak(o, x, y, tw, 190, 28); o.stroke();
-        o.fillStyle = '#8f8a9e'; o.font = F(600, 25); o.fillText(kirp(o, ad, tw - 40), x + 22, y + 48);
-        const v = Math.round(deger * yum((tr - 0.3) / 1.4));
-        o.fillStyle = renk; o.font = F(800, birim ? 40 : 64);
-        o.fillText(kirp(o, birim + v.toLocaleString('tr-TR'), tw - 30), x + 22, y + 140);
+        o.fillStyle = '#8f8a9e'; o.font = F(600, 25);
+        if (typeof deger === 'number') o.fillText(kirp(o, ad, tw - 40), x + 22, y + 48);
+        else sar(o, ad || '', tw - 40).slice(0, 2).forEach((l, j) => o.fillText(kirp(o, l, tw - 40), x + 22, y + 48 + j * 31));
+        const yazi = typeof deger === 'number' ? birim + Math.round(deger * yum((tr - 0.3) / 1.4)).toLocaleString('tr-TR') : String(deger ?? '');
+        o.fillStyle = renk; o.font = F(800, birim || typeof deger !== 'number' ? (yazi.length > 3 ? 40 : 64) : 64);
+        o.fillText(kirp(o, yazi, tw - 30), x + 22, y + (typeof deger === 'number' ? 140 : 160));
         o.globalAlpha = 1;
       });
-      // grafik
-      const gy = iy + 540;
-      o.fillStyle = '#8f8a9e'; o.font = F(600, 28); o.fillText('Saatlik aramalar', px, gy);
-      for (let i = 0; i < 14; i++) {
+      // grafik (genel panelde yok: liste yukarı kayar)
+      const grafik = pn.grafik === undefined ? 'Saatlik aramalar' : pn.grafik;
+      const gy = grafik ? iy + 540 : iy + 290;
+      if (grafik) o.fillStyle = '#8f8a9e', o.font = F(600, 28), o.fillText(grafik, px, gy);
+      for (let i = 0; grafik && i < 14; i++) {
         const h = (40 + ((i * 37 + tohum) % 90) + (i > 8 ? 30 : 0)) * yum((tr - 0.4 - i * 0.03) / 0.5);
         const gg = o.createLinearGradient(0, gy + 180 - h, 0, gy + 180);
         gg.addColorStop(0, pal[i % 3]); gg.addColorStop(1, pal[0] + '22');
         o.fillStyle = gg; yuvarlak(o, px + i * (pw / 14), gy + 180 - h, pw / 14 - 12, h, 8); o.fill();
       }
       // kayıtlar
-      o.fillStyle = '#8f8a9e'; o.font = F(600, 28); o.fillText('Son kayıtlar', px, gy + 250);
-      const kayit = [{ ...s.sonuc, yeni: true }, ...(s.panel_kartlari || [])].slice(0, 4);
+      o.fillStyle = '#8f8a9e'; o.font = F(600, 28); o.fillText(pn.liste || 'Son kayıtlar', px, gy + 250);
+      const kayit = [{ ...s.sonuc, yeni: true }, ...(s.panel_kartlari || [])].slice(0, grafik ? 4 : 5);
       kayit.forEach((k, i) => {
         const t0 = 0.7 + i * 0.6;
         const p = yum((tr - t0) / 0.4);
@@ -582,9 +590,13 @@ export function cizici(plan) {
     // marka
     const pm = yum((tr - 0.25) / 0.45);
     o.save(); o.globalAlpha = pm; o.textAlign = 'center';
-    o.font = F(800, 130);
+    // uzun marka adları ekrana sığsın: önce küçült, yine sığmazsa iki satıra böl
+    const enGenis = OW - 110;
+    let fs = 130; o.font = F(800, fs);
+    while (fs > 70 && o.measureText(ayar.marka).width > enGenis) { fs -= 6; o.font = F(800, fs); }
+    const mSat = o.measureText(ayar.marka).width > enGenis ? sar(o, ayar.marka, enGenis).slice(0, 2) : [ayar.marka];
     o.shadowColor = pal[0]; o.shadowBlur = 40; o.fillStyle = '#fff';
-    o.fillText(ayar.marka, OW / 2, 760 + (1 - pm) * 40);
+    mSat.forEach((l, i) => o.fillText(l, OW / 2, 760 - (mSat.length - 1) * fs * 0.9 + i * fs * 1.0 + (1 - pm) * 40));
     o.shadowBlur = 0;
     o.font = F(700, 46); o.fillStyle = '#e8e4f0';
     sar(o, ayar.slogan || '', 940).forEach((l, i) => o.fillText(l, OW / 2, 850 + i * 58));
@@ -608,7 +620,7 @@ export function cizici(plan) {
     o.globalAlpha = yum((tr - 1.4) / 0.5);
     if (ayar.iletisim) { o.font = F(700, 44); o.fillStyle = '#fff'; o.fillText(ayar.iletisim, OW / 2, 1420); }
     o.font = F(600, 30); o.fillStyle = '#b8b2c8';
-    o.fillText((ayar.sektorler || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 6).join(' · '), OW / 2, 1840);
+    o.fillText(((ayar.skecTuru === 'asistan' ? ayar.sektorler : ayar.urunler || ayar.sektorler) || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 6).join(' · '), OW / 2, 1840);
     o.restore();
   }
 

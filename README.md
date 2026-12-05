@@ -1,11 +1,26 @@
 # 📱 Neon Video Bot
 
-Telefonda tek tuşla **yapay zeka reklam videosu** üreten Android uygulaması.
+Telefonda tek tuşla **kendi işletmen için reklam videosu** üreten ücretsiz Android uygulaması.
+Pastane, kuaför, diş kliniği, usta, kurs, otel… hangi işi yapıyorsan ona göre senaryo yazar, çizer,
+seslendirir ve **1080x1920 MP4** olarak galeriye kaydeder (Reels / TikTok / Shorts).
 
-Gemini her gün yeni bir senaryo yazar: iki esnaf sohbet ederken birinin telefonu çalar, telefonu
-yapay zeka asistanı açar, sipariş/randevuyu alır; diğer esnaf "Nasıl ya?!" der ve panel gösterilir.
-Uygulama sahneleri piksel sanat olarak çizer, Gemini ile iki kişilik Türkçe seslendirme yapar,
-müzik ve efektleri ekler ve **1080x1920 MP4** olarak galeriye kaydeder (Reels / TikTok / Shorts).
+**Nasıl bir video?** İki arkadaş sohbet eder; birinin derdi vardır (ör. *"Akşama misafir var, pasta lazım"*).
+Diğeri senin markanı önerir, hemen ararlar, işletmen siparişi/randevuyu güler yüzle alır; arkadaş şaşırır,
+telefonda markanın sayfası (öne çıkanlar + ürünler) gösterilir ve video senin logon, sloganın ve
+"Hemen arayın" butonunla biter. Her videoda isimler, mekanlar, espriler ve kanca yazısı değişir.
+
+## 🚀 Başlangıç
+1. APK'yı indir ve kur (aşağıda).
+2. İlk açılışta **işletmeni tanıt**: adı, ne iş yaptığın, ürünler/hizmetler, müşterinin nasıl aldığı
+   (sipariş / randevu / rezervasyon / teklif / bilgi), öne çıkan özellikler, slogan, iletişim.
+   Denemek için **🎲 Örnekle doldur**'a bas.
+3. **Oluştur**'a bas. İnternet gerekmez.
+4. İstersen **Ayarlar**'a ücretsiz bir **Gemini API anahtarı** ekle (Google AI Studio): senaryoları yapay zeka yazar,
+   iki kişilik doğal Türkçe seslendirme yapılır. Anahtar sadece senin telefonunda saklanır, kimseyle paylaşılmaz.
+
+Videolar sadece senin verdiğin bilgileri iddia eder; uydurma rakam, indirim ya da yorum yazmaz.
+*Yapay zeka telefon asistanı* satan markalar için eski "telefonu yapay zeka açar" skeç tarzı
+**Ayarlar → Skeç tarzı**'nda duruyor.
 
 ## ⬇️ İndir
 **[NeonVideoBot.apk (son sürüm)](../../releases/latest/download/NeonVideoBot.apk)**
@@ -13,6 +28,7 @@ müzik ve efektleri ekler ve **1080x1920 MP4** olarak galeriye kaydeder (Reels /
 ## 🎬 Sinema 3D (yeni)
 **Oluştur → 🎬 Sinema 3D** seç, videoyu kendi cümlelerinle anlat (ör. *"Çanakkale'de cephede savaşırken…"*)
 ya da bir özel gün çipine dokun (10 Kasım, 18 Mart, 23 Nisan, 19 Mayıs, 30 Ağustos, 29 Ekim, Yılbaşı, Reklam).
+Filmin sonunda senin markan, sloganın ve butonun çıkar.
 - Gemini anahtarı varsa anlattığını sahne sahne plana çevirir: mekan, karakterler, eylemler, kamera, ışık, yazılar, alıntılar.
 - Telefon videoyu **3D motorla** çizer: eli kolu ayağı ayrı hareket eden insanlar, dalgalanan bayraklar, 8 mekan
   (sokak, Anıtkabir, cephe, meydan, okul, sahil, tepe, siyah kart), duman/patlama/havai fişek/kar/yağmur.

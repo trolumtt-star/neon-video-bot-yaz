@@ -19,7 +19,7 @@ export const OZEL_GUNLER = [
   { ad: '30 Ağustos', istem: '30 Ağustos Zafer Bayramı. Şafakta cephede askerler hücuma kalkar, bayrakla tepeye koşarlar, zafer.' },
   { ad: '29 Ekim', istem: '29 Ekim Cumhuriyet Bayramı. Gece meydanda bayraklarla kutlama, havai fişekler, okul çocukları, dev bayrak. Cumhuriyetimiz 103 yaşında.' },
   { ad: 'Yılbaşı', istem: 'Yeni yıl kutlaması. Karlı bir gece sokakta insanlar, meydanda havai fişekler, mutlu yıllar mesajı.' },
-  { ad: 'Reklam', istem: 'İşletmemizi tanıtan kısa ve etkileyici bir reklam. Sabah sokakta yoğun esnaf hayatı, meydanda kalabalık, mesaj: telefonlarınızı yapay zeka açsın.' },
+  { ad: 'Reklam', istem: 'İşletmemizi tanıtan kısa ve etkileyici bir reklam. Sabah sokakta yoğun şehir hayatı, meydanda kalabalık, mesaj: aradığınız burada.' },
 ];
 
 const S = (t, e = {}) => ({ type: t, ...e });
@@ -45,7 +45,7 @@ const SEMA = S('OBJECT', {
 
 const TALIMAT = (ayar, istem, varyant) => `Sen kısa dikey sinematik video yönetmenisin. Kullanıcının anlattığından 3D animasyon için sahne planı yaz.
 KULLANICININ İSTEĞİ: """${istem}"""
-Marka (sondaki kapanış kartında gösterilecek): ${ayar.marka || 'Dinlio AI'}
+Marka (sondaki kapanış kartında gösterilecek): ${ayar.marka || 'Markan'}${ayar.isletmeTuru ? ` (${ayar.isletmeTuru})` : ''}${ayar.urun ? `\nMarkanın ne sunduğu (reklam istenirse buna göre kurgula): ${ayar.urun}` : ''}
 
 Kullanabileceğin MEKANLAR (sadece bunlar):
 - sokak: bayraklı şehir sokağı, binalar, araba, sokak saati (siren/dur anı için ideal)
@@ -166,7 +166,7 @@ export function planYerel(istem, ayar, varyant = 0) {
 
 // ------------------------------------------------------------ normalize: süreler, zamanlama
 export function planHazirla(ham, ayar, tohum = Date.now() % 100000) {
-  const p = { baslik: ham.baslik || 'Video', aciklama: ham.aciklama || '', muzik: RUHLAR.includes(ham.muzik) ? ham.muzik : 'umut', marka: ayar.marka || 'Dinlio AI', tohum };
+  const p = { baslik: ham.baslik || 'Video', aciklama: ham.aciklama || '', muzik: RUHLAR.includes(ham.muzik) ? ham.muzik : 'umut', marka: ayar.marka || 'Markan', tohum };
   let t = 0;
   p.sahneler = (ham.sahneler || []).slice(0, 9).map(x => {
     const s = {

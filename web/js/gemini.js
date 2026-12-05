@@ -8,6 +8,7 @@ export const metinModelleri = ayar => [...new Set([modelTemizle(ayar.metinModeli
 // Gemini: senaryo (JSON şemalı) + iki konuşmacılı Türkçe seslendirme
 import { pcmCoz, bolumle } from './ses.js';
 import { uyu } from './zaman.js';
+import { genellestir, liste, TIP_ACIKLAMA, SONUC_TURU } from './uretec.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
@@ -78,12 +79,49 @@ async function istek(ayar, model, govde, deneme = 3, durum = () => { }) {
   }
 }
 
+// Her işletme için genel skeç: derdi olan arkadaş → marka önerilir → aranır → iş hemen halledilir → ikna.
+function istemGenel(ayar, tema, mekan, zaman, gecmis) {
+  const tip = TIP_ACIKLAMA[ayar.tip] ? ayar.tip : 'siparis';
+  const urunler = liste(ayar.urunler), farklar = liste(ayar.farklar);
+  return `Sen Instagram Reels/TikTok için viral, komik ve samimi kısa reklam senaryoları yazan bir Türk metin yazarısın.
+
+İŞLETME / MARKA: ${ayar.marka}${ayar.isletmeTuru ? ` (${ayar.isletmeTuru})` : ''}
+NE SUNUYOR: ${ayar.urun || '-'}
+ÜRÜNLER / HİZMETLER: ${urunler.join(', ') || '-'}
+ÖNE ÇIKANLAR (sadece bunları iddia et): ${farklar.join(', ') || '-'}
+MÜŞTERİ NASIL ALIR: ${TIP_ACIKLAMA[tip]}
+HEDEF KİTLE: ${ayar.sektorler || '-'}
+${ayar.slogan ? 'SLOGAN: ' + ayar.slogan : ''}
+
+HİKAYE KALIBI (her zaman bu sırayla):
+1) "giris": İki arkadaş (A ve B) sohbet ediyor. B'nin ${ayar.marka} sayesinde çözülecek bir derdi/ihtiyacı var (gerekirse "${tema}" gibi gündelik bir konudan oraya bağla). A, ${ayar.marka}'yı öneriyor; B biraz şüpheli. 2-4 kısa replik.
+2) "zil_tepki": A hemen ${ayar.marka}'yı arıyor (ör. "Dur, şimdi arıyorum, dinle."). Tek replik.
+3) "cagri": Telefonda B (kim: "musteri") ile ${ayar.marka} çalışanı (kim: "ai") konuşuyor. 3-5 replik; ilk replik işletmenin selamlaması ve "${ayar.marka}" adını söylemesi. B gerçek ürün/hizmetlerden birini ister, işletme güler yüzle, hızlıca halleder ve kısa bir sonuçla bitirir.
+4) "saskinlik": B'nin şaşkın ve memnun tepkisi (ör. "Bu kadar kolay mıydı?").
+5) "anlatim": A, telefonunda ${ayar.marka}'nın sayfasını gösterip öne çıkanları anlatıyor; 2-3 replik.
+6) "kapanis": B'nin komik ve ikna olmuş son repliği.
+
+KURALLAR:
+- A ve B farklı mesleklerden iki arkadaş, gerçekçi Türk isimleri. A.isletme_adi = "${ayar.marka}", B.isletme_adi = B'nin kendi işyeri.
+- Doğal, samimi, gündelik Türkçe. Esprili ol, klişeden kaç. HER REPLİK EN FAZLA 12 KELİME.
+- UYDURMA rakam, ödül, indirim, garanti, müşteri sayısı YAZMA; sadece yukarıda verilen bilgileri kullan.
+- mekan: "${mekan}", zaman: "${zaman}" kullan. (kafe=kafede oturuyorlar, dukkan_onu=dükkan önünde taburede çay, sahil=sahilde çay bahçesi, araba=arabada trafikte (B şoför, A yanında), yuruyus=sokakta yürüyorlar, park=parkta piknik masasında, durak=otobüs durağında, pazar=semt pazarında, balik=iskelede balık tutuyorlar). Sohbet bu ortama uygun olsun.
+- kanca: videonun ilk 2 saniyesinde ekranda yazacak merak uyandırıcı yazı, en fazla 7 kelime. kanca_vurgu: kancadaki tek bir kelime.
+- sonuc: aramanın sonucu kartı (tur: "${SONUC_TURU[tip]}"; baslik: kısa talep; detay: saat/adres/kişi gibi).
+- panel_kartlari: 3 ürün/hizmet kartı (baslik: ürün/hizmet adı, detay: kısa not). istatistik: arama 0, kazanc 0, etiketler boş.
+- baslik: sosyal medya başlığı (en fazla 70 karakter, emoji olabilir).
+- aciklama: Instagram açıklaması: 2-3 cümle${ayar.iletisim ? ` + "${ayar.iletisim}"` : ''} + işletmeye uygun 6-10 Türkçe hashtag.
+${ayar.ekTalimat ? '- EK TALİMAT: ' + ayar.ekTalimat : ''}
+${gecmis.length ? 'DAHA ÖNCE YAPILANLAR (bunları TEKRARLAMA, farklı dert/espri bul):\n- ' + gecmis.slice(-15).join('\n- ') : ''}`;
+}
+
 export async function senaryoUret(ayar, gecmis = [], durum = () => { }) {
   const tema = TEMALAR[Math.floor(Math.random() * TEMALAR.length)];
   const sektorler = (ayar.sektorler || '').split(',').map(s => s.trim()).filter(Boolean);
   const sektor = sektorler[Math.floor(Math.random() * sektorler.length)] || 'restoran';
   const mekan = MEKANLAR[Math.floor(Math.random() * MEKANLAR.length)], zaman = ZAMANLAR[Math.floor(Math.random() * 4)];
-  const istem = `Sen Instagram Reels/TikTok için viral, komik ve samimi kısa reklam senaryoları yazan bir Türk metin yazarısın.
+  const genel = ayar.skecTuru !== 'asistan';
+  const istem = genel ? istemGenel(ayar, tema, mekan, zaman, gecmis) : `Sen Instagram Reels/TikTok için viral, komik ve samimi kısa reklam senaryoları yazan bir Türk metin yazarısın.
 
 ÜRÜN: ${ayar.marka}
 ÜRÜN AÇIKLAMASI: ${ayar.urun}
@@ -121,7 +159,8 @@ ${gecmis.length ? 'DAHA ÖNCE YAPILANLAR (bunları TEKRARLAMA, farklı konu/espr
         generationConfig: { temperature: 1.1, responseMimeType: 'application/json', responseSchema: SEMA },
       }, 3, durum);
       const metin = j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-      return duzelt(JSON.parse(metin), { mekan, zaman });
+      const s = duzelt(JSON.parse(metin), { mekan, zaman });
+      return genel ? genellestir(s, ayar) : s;
     } catch (e) {
       son = e;
       if (e.durum === 400 || e.durum === 403) {
@@ -155,7 +194,7 @@ function duzelt(s, vars) {
   if (!s.cagri.length) s.cagri = [{ kim: 'ai', metin: 'Merhaba, nasıl yardımcı olabilirim?' }];
   s.saskinlik = rep(s.saskinlik, 'B'); s.saskinlik.kim = 'B';
   s.anlatim = (s.anlatim || []).slice(0, 4).map((r, i) => rep(r, 'A'));
-  if (!s.anlatim.length) s.anlatim = [{ kim: 'A', metin: 'Yapay zeka asistanım, telefonlara o bakıyor.' }];
+  if (!s.anlatim.length) s.anlatim = [{ kim: 'A', metin: 'Ben çok memnunum, sen de dene gör.' }];
   s.kapanis = rep(s.kapanis, 'B');
   s.sonuc = s.sonuc || { tur: 'Yeni sipariş', baslik: 'Sipariş alındı', detay: '' };
   s.panel_kartlari = (s.panel_kartlari || []).slice(0, 4);
@@ -212,7 +251,7 @@ export async function seslendir(ayar, s, durum = () => { }) {
   const vMus = rnd([...ERKEK.slice(0, 4), ...KADIN.slice(0, 3)]);
   durum('Telefon görüşmesi seslendiriliyor...');
   const ham2 = await ttsIste(ayar, cagri, [['Asistan', ayar.aiSes || 'Zephyr'], ['Musteri', vMus]],
-    'Aşağıdaki Türkçe bir telefon görüşmesi: bir işletmenin yapay zeka asistanı (Asistan) gelen aramayı karşılıyor. ' +
+    (ayar.skecTuru === 'asistan' ? 'Aşağıdaki Türkçe bir telefon görüşmesi: bir işletmenin yapay zeka asistanı (Asistan) gelen aramayı karşılıyor. ' : 'Aşağıdaki Türkçe bir telefon görüşmesi: bir işletmenin çalışanı (Asistan) müşterinin aramasını karşılıyor. ') +
     'Asistan sıcak, net, profesyonel ve güler yüzlü; müşteri doğal ve gündelik konuşuyor. Her replik arasında kısa duraksama ver.', durum);
   const cParca = bolumle(ham2, cagri.map(c => c[1]));
   return { diyalog: dParca, cagri: cParca.slice(0, -1), slogan: cParca[cParca.length - 1] };
